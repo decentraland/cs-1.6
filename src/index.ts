@@ -1,5 +1,4 @@
 import { engine, Schemas } from '@dcl/sdk/ecs'
-import { holdPoseSystem } from './hold-pose'
 import { registerMessages, isServer } from '@dcl/sdk/network'
 import { initializeNightVision } from './nightvision'
 import { initializePractice } from './practice'
@@ -210,7 +209,6 @@ export function main() {
   } else {
     setupClientMessageHandlers()
     addClientSystems()
-    engine.addSystem(holdPoseSystem)
     setupUI()
   }
 }

@@ -681,7 +681,10 @@ Known limit: a client suspended through a mid-match respawn does not get the
 
 ## Players keep their own avatars
 
-Players play as their own Decentraland avatars. While alive with a gun in hand,
+Players play as their own Decentraland avatars. The hold pose below is currently
+turned off (not registered in `src/index.ts`): in the Bevy web preview the looping
+emote took over movement (W walked backwards, controls stopped responding).
+While alive with a gun in hand,
 `hold-pose.ts` loops an upper-body scene emote on the local avatar
 (`triggerSceneEmote` with `AvatarMask.AM_UPPER_BODY`), so the arms hold the gun
 while the legs keep running and jumping: `hold_pistol_emote.glb` for pistols,

@@ -72,7 +72,7 @@ export function ArmsRaceHud() {
     <UiEntity
       uiTransform={{
         positionType: 'absolute',
-        position: { left: 22, top: 142 },
+        position: { left: 60, top: 142 },
         width: 240,
         height: 110,
         pointerFilter: 'none'
