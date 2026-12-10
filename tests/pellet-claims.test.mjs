@@ -178,3 +178,45 @@ test('ordinary clear-sight targets remain reported for all 24 firearms', () => {
     assert.equal(f.sent.filter((event) => event.type === 'playerShoot').length, 1)
   }
 })
+
+test('a bot hit is predicted on the pose the server rewinds to, not the client wall clock', () => {
+  const seenAt = 10.7
+  const botFeet = { x: 90, y: feet.y, z: feet.z }
+  const posedAt = []
+  const f = combatClient({
+    readyToShoot: true,
+    aim: west,
+    plan: () => aimShot({ ...aiming('usp'), random: () => 0.5 }),
+    modules: {
+      './ballistics': ballistics,
+      './hit-regions': load('hit-regions'),
+      // The server poses the animated body at the shot's seenAt; only that pose puts the chest on the aim line.
+      './bot-model': {
+        botBodyHitRegions: (_entity, at) => {
+          posedAt.push(at)
+          return Math.abs(at - seenAt) < 1e-6 ? PLAYER_HIT_REGIONS : []
+        }
+      }
+    }
+  })
+  Object.assign(f.weapon, {
+    name: GUNS.usp.name,
+    fireRate: GUNS.usp.fireRate,
+    damage: GUNS.usp.damage,
+    lastShotTime: 0
+  })
+  f.component('Transform').getMutable(1).position = feet
+  f.component('ServerClock').create(701, { now: seenAt })
+  f.component('Bot').create(702, { index: 0, team: 2, alive: true })
+  f.component('Transform').create(702, { position: botFeet, rotation: { x: 0, y: 0, z: 0, w: 1 } })
+  f.state.mobile = true
+  // The client's own clock runs 5 s ahead of the hosted server's.
+  f.step(15.5)
+  f.hold(InputAction.IA_ACTION_6, true)
+  f.step(16)
+  const request = f.sent.find((event) => event.type === 'playerShoot')?.data
+  assert.ok(request)
+  assert.equal(request.seenAt, seenAt)
+  assert.equal(request.target, 'bot:0')
+  assert.deepEqual(request.targetPosition, botFeet)
+})

@@ -628,13 +628,15 @@ function avatarPositionOf(address: string): Vector3 | undefined {
 
 function localShotTargets(): ShotTarget<string>[] {
   const targets: ShotTarget<string>[] = []
+  // Pose bots at the server time this client draws (the shot's seenAt): the local wall clock can be skewed.
+  const posedAt = serverClock() ?? Date.now() / 1000
   for (const [entity, bot] of engine.getEntitiesWith(Bot, Transform)) {
     if (!bot.alive) continue
     targets.push({
       id: `bot:${bot.index}`,
       center: Transform.get(entity).position,
       yaw: hitboxYaw(Transform.get(entity).rotation),
-      regions: botBodyHitRegions(entity, Date.now() / 1000)
+      regions: botBodyHitRegions(entity, posedAt)
     })
   }
   const me = myProfile.userId?.toLowerCase()
