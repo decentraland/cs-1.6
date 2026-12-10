@@ -10,6 +10,7 @@ export interface TeamRoundState {
   round: number
   matchOver: boolean
   roster: TeamSeat[]
+  mode?: string
 }
 type TeamRoundView = Omit<TeamRoundState, 'roster'> & { roster: readonly TeamSeat[] }
 export const TEAM_CAPACITY = 5
@@ -25,8 +26,15 @@ export function hasHumans(state: TeamRoundView, team: number): boolean {
   return state.roster.some((seat) => seat.connected && seat.team === team && !isBotAddress(seat.address))
 }
 
-// Bots fill a playing side only while it has no human and the other side has one.
+// Bots fill a playing side only while it has no human and the other side has one. Free-for-all Arms Race
+// keeps them whenever any human plays, on the side with fewer humans (team is only a model and spawn there).
 export function botFillTeam(state: TeamRoundView): number | undefined {
+  if (state.mode === 'armsrace') {
+    const humans = (team: number) =>
+      state.roster.filter((seat) => seat.connected && seat.team === team && !isBotAddress(seat.address)).length
+    if (!humans(1) && !humans(2)) return undefined
+    return humans(1) < humans(2) ? 1 : 2
+  }
   return [1, 2].find((team) => !hasHumans(state, team) && hasHumans(state, 3 - team))
 }
 

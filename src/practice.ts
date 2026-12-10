@@ -73,7 +73,7 @@ import {
 } from './team-rules'
 import type { PlayingTeam, TeamSeat } from './team-rules'
 import { initializeBomb, isBombBusy, resetBomb, tickBomb, getBomb } from './bomb'
-import { teamSpawn } from './team-spawns'
+import { ALL_SPAWNS, teamSpawn } from './team-spawns'
 import { damageBatches, hitboxYaw } from './hit-regions'
 import { playerVoice } from './player-sound-rules'
 import { HitGroup, PLAYER_HIT_REGIONS, ShotTarget } from './ballistics'
@@ -117,6 +117,8 @@ import {
   parseMatchMode,
   scoreArmsRaceKill,
   DEFAULT_MATCH_MODE,
+  canDamage,
+  farthestSpawn,
   PLAYABLE_MATCH_MODES
 } from './arms-race-rules'
 export { isBotAddress } from './team-rules'
@@ -662,8 +664,19 @@ function playingSeats(): TeamSeat[] {
   )
 }
 
-function armsRaceSpawn(team: PlayingTeam) {
-  return teamSpawn(team, armsRaceSpawnSlots[team]++)
+function armsRaceSpawn() {
+  const living = [
+    ...playingSeats()
+      .filter((seat) => !isBotAddress(seat.address))
+      .flatMap((seat) => {
+        const player = playerEntity(seat.address)
+        const position = player === undefined || Dead.has(player) ? undefined : playerPosition(seat.address)
+        return position ? [position] : []
+      }),
+    ...aliveBots().map((entity) => botNavigation.get(entity)!.position)
+  ]
+  const spawn = ALL_SPAWNS[farthestSpawn(ALL_SPAWNS, living, armsRaceSpawnSlots[1]++)]
+  return teamSpawn(spawn.team, spawn.slot)
 }
 
 function armsRaceTick(now: number, timeLeft: number) {
@@ -681,7 +694,7 @@ function armsRaceTick(now: number, timeLeft: number) {
     const player = playerEntity(seat.address),
       dead = player === undefined ? undefined : Dead.getOrNull(player)
     if (player === undefined || !dead || now - dead.deathTime < ARMS_RACE_RESPAWN_SECONDS) continue
-    spawnPlayer(seat.address, seat.team as PlayingTeam, player, armsRaceSpawn(seat.team as PlayingTeam))
+    spawnPlayer(seat.address, seat.team as PlayingTeam, player, armsRaceSpawn())
   }
   syncArmsRaceBots(now)
   botLoop(now)
@@ -708,7 +721,7 @@ function syncArmsRaceBots(now: number) {
     account.armor = 0
     account.helmet = false
     account.defuseKit = false
-    const spawn = armsRaceSpawn(team)
+    const spawn = armsRaceSpawn()
     spawnBot(index, team, spawn.position, spawn.yaw, account, now + gun.drawTime)
   }
   const remaining = aliveBots().length
@@ -733,7 +746,7 @@ function rearmBot(entity: Entity, level: number) {
 function scoreArmsRace(attacker: Attacker, victim: { address: string; team: number }) {
   const state = Practice.get(roundEntity)
   if (parseMatchMode(state.mode) !== 'armsrace' || state.matchOver || state.phase !== 'live') return
-  if (attacker.team === victim.team) return
+  if (attacker.address === victim.address) return
   const levels: ArmsRaceEntry[] = state.armsRace.map((entry) => ({ ...entry }))
   const result = scoreArmsRaceKill(levels, {
     killer: attacker.address,
@@ -1042,7 +1055,15 @@ function botLoop(now: number) {
   const dt = now - lastBotTick
   const navigate = dt >= BOT_TICK
   if (navigate) lastBotTick = now
+  const freeForAll = parseMatchMode(state.mode) === 'armsrace'
   const humans = aliveHumansByTeam(state)
+  const everyone: Enemy[] = [
+    ...(humans.get(1) ?? []),
+    ...(humans.get(2) ?? []),
+    ...aliveBots().map((entity) => ({ entity, position: botNavigation.get(entity)!.position }))
+  ]
+  const enemiesOf = (self: Entity, team: number) =>
+    freeForAll ? everyone.filter((enemy) => enemy.entity !== self) : (humans.get(3 - team) ?? [])
   const objectives =
     state.phase === 'live' && parseMatchMode(state.mode) !== 'armsrace'
       ? botObjectives(state.round)
@@ -1054,7 +1075,7 @@ function botLoop(now: number) {
     const bot = Bot.get(entity)
     const enemy = blindedByGrenade(botAddress(bot.index), now)
       ? undefined
-      : visibleEnemy(botNavigation.get(entity)!.position, humans.get(3 - bot.team) ?? [])
+      : visibleEnemy(botNavigation.get(entity)!.position, enemiesOf(entity, bot.team))
     sightings.set(entity, enemy)
     botSees.set(entity, enemy !== undefined)
   }
@@ -1072,7 +1093,7 @@ function botLoop(now: number) {
       }
     }
     const gun = GUNS[combat.gun]
-    const enemies = humans.get(3 - bot.team) ?? []
+    const enemies = enemiesOf(entity, bot.team).filter((enemy) => !Bot.has(enemy.entity))
     const enemy = sightings.get(entity)
     if (navigate) {
       const previous = navigation.position
@@ -1085,7 +1106,8 @@ function botLoop(now: number) {
           dt,
           speed: gun.speed,
           observed: enemy?.position,
-          reported: enemy ? undefined : teammateSighting(entity, bot.team, navigation.position, sightings),
+          reported:
+            enemy || freeForAll ? undefined : teammateSighting(entity, bot.team, navigation.position, sightings),
           objective: objectives.get(botAddress(bot.index)),
           reloading: combat.weapon.isReloading,
           hotspots: hotspots[bot.team === Team.COUNTER_TERRORIST ? 2 : 1],
@@ -1156,6 +1178,7 @@ function botLoop(now: number) {
     for (const hit of damageBatches(shot.impacts))
       if (!Bot.has(hit.target))
         applyPlayerDamage(attacker, hit.target, hit.damage, hit.group, shot.origin, gun.armorRatio, false, hit.traces)
+      else if (freeForAll) damageBot(hit.target, hit.damage, attacker, hit.group, gun.armorRatio)
   }
 }
 
@@ -1226,7 +1249,8 @@ export function damageBot(
   armorRatio = 0.775
 ): boolean {
   const bot = Bot.getOrNull(target)
-  if (!canFight(Practice.get(roundEntity)) || !bot?.alive || bot.team === attacker.team) return false
+  if (!canFight(Practice.get(roundEntity)) || !bot?.alive) return false
+  if (!canDamage(isArmsRace(), attacker, { address: botAddress(bot.index), team: bot.team })) return false
   if (!isBotAddress(attacker.address) && !canPlayRound(attacker.address)) return false
   const result = hurtBot(target, damage, attacker, group, armorRatio)
   if (result === 'kill') creditKill(attacker, { address: botAddress(bot.index), team: bot.team })

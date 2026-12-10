@@ -16,7 +16,17 @@ import {
 } from './components'
 import { room } from './index'
 import { avatarForward, playerLookDirection, playerEntities, applyPlayerDamage } from './server'
-import { Attacker, canPlayRound, creditKill, displayName, getPractice, hurtBot, playerPosition } from './practice'
+import {
+  Attacker,
+  canPlayRound,
+  creditKill,
+  displayName,
+  getPractice,
+  hurtBot,
+  isArmsRace,
+  playerPosition
+} from './practice'
+import { canDamage } from './arms-race-rules'
 import { botAddress } from './team-rules'
 import { GRENADES, GrenadeId, grenadeProfile } from './grenade-profiles'
 import {
@@ -265,7 +275,8 @@ function activate(entity: Entity, flight: Flight, now: number, bodies: readonly 
     const torso = { x: actor.feet.x, y: actor.feet.y + 0.9, z: actor.feet.z }
     if (flight.id === 'hegrenade') {
       const damage = heDamage(Math.hypot(torso.x - blast.x, torso.y - blast.y, torso.z - blast.z))
-      if (damage < 1 || (actor.team === flight.attacker.team && actor.address !== flight.attacker.address)) continue
+      if (damage < 1 || (!canDamage(isArmsRace(), flight.attacker, actor) && actor.address !== flight.attacker.address))
+        continue
       if (Bot.has(actor.entity)) {
         if (hurtBot(actor.entity, damage, flight.attacker, 'body', 0.5, true) === 'kill')
           creditKill(flight.attacker, { address: actor.address, team: actor.team })

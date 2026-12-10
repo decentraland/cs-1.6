@@ -654,20 +654,24 @@ flash also ignores pointer input. A focused browser reproduction is in
 
 Arms Race is the default and currently the only offered mode: CLASSIC is still
 implemented but hidden from the menu and refused by the server
-(`PLAYABLE_MATCH_MODES` in `src/arms-race-rules.ts`). The team menu's **MODE**
-row picks a 5, 10 or 15 minute limit; any seated player can change it, and it
-restarts the match. Arms Race is one long live round on the same T/CT teams and
-bot fill, with BOT SKILL still setting bot difficulty:
+(`PLAYABLE_MATCH_MODES` in `src/arms-race-rules.ts`). It is free-for-all: one
+long live round where everyone, bots included, is an enemy (`canDamage`). The
+T/CT seat only picks a body model and spawn table. The team menu is a CS 1.6
+numbered list: 1 JOIN GAME, 2 BOT SKILL (cycles), 3 TIME (5, 10 or 15 minutes;
+restarts the match), 6 SPECTATE.
 
-- Everyone starts with the Glock-18 and respawns at their side's spawns two
-  seconds after dying. Players can join or switch teams at any time.
-- Each kill on an enemy moves the killer one gun up a 20-gun ladder (pistols,
-  SMGs, shotguns, rifles, AWP). The kill replaces the gun at once, for bots too.
+- Everyone starts with the Glock-18 and respawns two seconds after dying, at the
+  Dust2 spawn farthest from every living player (`farthestSpawn`).
+- Three bots play whenever a human does, and they fight each other too.
+- Each kill moves the killer one gun up a 20-gun ladder (pistols, SMGs,
+  shotguns, rifles, AWP). The kill replaces the gun at once, for bots too.
 - A kill with the last gun (AWP) wins. A knife kill also drops the victim one
   level. When time runs out the highest level wins, then the most kills; an
   exact tie is a draw.
-- No buying, money, C4, defuse kits or dropped weapons. The HUD shows your level,
-  current and next gun and the leader; the scoreboard shows each player's level.
+- No buying, money, C4, defuse kits or dropped weapons. The HUD shows your level
+  in the money digits, the current/next gun and the leader as HUD text under the
+  radar; the radar shows no teammates and the scoreboard lists all players with
+  their level.
 
 Rules are in `src/arms-race-rules.ts` (`tests/arms-race.test.mjs`); the server
 flow is in `practice.ts` (`armsRaceTick`, `syncArmsRaceBots`, `scoreArmsRace`).

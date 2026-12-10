@@ -325,3 +325,13 @@ test('a seat benched until the next round does not keep its side alive during th
   state.phase = 'live'
   assert.equal(teamRoundWinner(state, isBotAddress, 80), 't')
 })
+
+test('free-for-all Arms Race keeps three bots while humans fill both sides', () => {
+  const state = { ...lobby(), mode: 'armsrace' }
+  fillBots(state, 1)
+  assert.equal(state.roster.filter((seat) => isBotAddress(seat.address)).length, 0)
+  admitToTeam(state, 'ct', 2)
+  admitToTeam(state, 't', 1)
+  fillBots(state, 1)
+  assert.equal(botSeats(state, 1).length + botSeats(state, 2).length, BOT_FILL)
+})

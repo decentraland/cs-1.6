@@ -78,8 +78,9 @@ export function Radar({ width }: { width: number }) {
     bombKey = key
     flashStarted = now
   }
+  // Free-for-all Arms Race has no teammates to show.
   const markers = radarMarkers(
-    players,
+    match.mode === 'armsrace' ? [] : players,
     local,
     seat?.team ?? 2,
     match.round,

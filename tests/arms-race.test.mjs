@@ -5,6 +5,8 @@ import {
   armsRaceGun,
   armsRaceLeader,
   armsRaceLevel,
+  canDamage,
+  farthestSpawn,
   parseArmsRaceMinutes,
   parseMatchMode,
   scoreArmsRaceKill
@@ -65,4 +67,33 @@ test('unknown synced values fall back to classic and ten minutes', () => {
   assert.equal(parseMatchMode('gungame'), 'classic')
   assert.equal(parseArmsRaceMinutes(15), 15)
   assert.equal(parseArmsRaceMinutes(7), 10)
+})
+
+test('arms race lets anyone but yourself be hurt; classic keeps teams', () => {
+  const a = { address: 'a', team: 1 },
+    mate = { address: 'b', team: 1 },
+    enemy = { address: 'c', team: 2 }
+  assert.equal(canDamage(true, a, mate), true)
+  assert.equal(canDamage(true, a, enemy), true)
+  assert.equal(canDamage(true, a, a), false)
+  assert.equal(canDamage(false, a, mate), false)
+  assert.equal(canDamage(false, a, enemy), true)
+})
+
+test('a respawn picks the spawn farthest from every living player', () => {
+  const spawns = [
+    { x: 0, z: 0 },
+    { x: 50, z: 0 },
+    { x: 100, z: 0 }
+  ]
+  assert.equal(farthestSpawn(spawns, [{ x: 0, z: 1 }]), 2)
+  assert.equal(farthestSpawn(spawns, [{ x: 100, z: 1 }]), 0)
+  assert.equal(
+    farthestSpawn(spawns, [
+      { x: 0, z: 0 },
+      { x: 100, z: 0 }
+    ]),
+    1
+  )
+  assert.equal(farthestSpawn(spawns, [], 1), 1)
 })

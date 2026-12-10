@@ -119,7 +119,7 @@ export function spectatorSystem() {
         : health.get(candidate.address)?.alive === true && positions.has(candidate.address)
     })),
     address,
-    seat?.team ?? 0,
+    match.mode === 'armsrace' ? 0 : (seat?.team ?? 0),
     match.round
   )
   for (const key of eligible) {

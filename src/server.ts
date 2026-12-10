@@ -48,6 +48,7 @@ import {
 } from './practice'
 import { shotRandom } from './shared-random'
 import type { Attacker } from './practice'
+import { canDamage } from './arms-race-rules'
 import { AccuracyState, freshAccuracy, setTrigger } from './accuracy'
 import { largeFlinch } from './cs-movement-rules'
 import { armorCovers, damageBatches } from './hit-regions'
@@ -342,11 +343,8 @@ export function applyPlayerDamage(
   blast = false,
   traces = [{ group: hitGroup, damage }]
 ) {
-  if (
-    PlayerTeam.getOrNull(target)?.team === attacker.team &&
-    (!blast || PlayerAddress.get(target).address !== attacker.address)
-  )
-    return
+  const victim = { address: PlayerAddress.get(target).address, team: PlayerTeam.getOrNull(target)?.team ?? 0 }
+  if (!canDamage(isArmsRace(), attacker, victim) && !(blast && victim.address === attacker.address)) return
   if (Dead.has(target) || PlayerHealth.get(target).current <= 0) return
   const targetAddress = PlayerAddress.get(target).address
   const health = PlayerHealth.getMutable(target)

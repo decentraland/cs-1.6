@@ -102,3 +102,36 @@ export function armsRaceLeader(levels: readonly ArmsRaceEntry[], players: readon
   if (!first || (second && second.level === first.level && second.kills === first.kills)) return ''
   return first.address
 }
+
+export interface Combatant {
+  address: string
+  team: number
+}
+
+// Arms Race is free-for-all: everyone but yourself is an enemy; classic keeps team immunity.
+export function canDamage(freeForAll: boolean, attacker: Combatant, victim: Combatant): boolean {
+  return freeForAll ? attacker.address !== victim.address : attacker.team !== victim.team
+}
+
+interface FlatPoint {
+  x: number
+  z: number
+}
+
+// With two-second respawns, return each life at the spawn whose nearest living player is farthest away.
+export function farthestSpawn(spawns: readonly FlatPoint[], living: readonly FlatPoint[], tieBreak = 0): number {
+  let best = -1,
+    bestDistance = -1
+  for (let offset = 0; offset < spawns.length; offset++) {
+    const index = (offset + tieBreak) % spawns.length
+    const nearest = Math.min(
+      ...living.map((point) => Math.hypot(point.x - spawns[index].x, point.z - spawns[index].z)),
+      Infinity
+    )
+    if (nearest > bestDistance) {
+      best = index
+      bestDistance = nearest
+    }
+  }
+  return best
+}

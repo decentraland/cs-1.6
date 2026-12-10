@@ -39,10 +39,11 @@ export function Scoreboard({ width, height }: { width: number; height: number })
   const bots = new Map(Array.from(engine.getEntitiesWith(Bot)).map(([, bot]) => [bot.index, bot] as const))
   const localTeam = match?.roster.find((seat) => seat.address === local && seat.connected)?.team
   const rows: Row[] = []
-  for (const team of [1, 2]) {
-    const color = colors[team - 1]
+  const freeForAll = match?.mode === 'armsrace'
+  for (const team of freeForAll ? [0] : [1, 2]) {
+    const color = freeForAll ? amber : colors[team - 1]
     const members = (match?.roster ?? [])
-      .filter((seat) => seat.connected && seat.team === team)
+      .filter((seat) => seat.connected && (freeForAll ? seat.team === 1 || seat.team === 2 : seat.team === team))
       .flatMap((seat) => {
         if (isBotAddress(seat.address)) {
           const index = botIndex(seat.address),
@@ -73,9 +74,9 @@ export function Scoreboard({ width, height }: { width: number; height: number })
         ]
       })
     rows.push({
-      name: `${team === 1 ? 'Terrorists' : 'Counter-Terrorists'}   -   ${members.length} ${members.length === 1 ? 'player' : 'players'}`,
+      name: `${freeForAll ? 'Players' : team === 1 ? 'Terrorists' : 'Counter-Terrorists'}   -   ${members.length} ${members.length === 1 ? 'player' : 'players'}`,
       status: '',
-      kills: String(team === 1 ? (match?.tScore ?? 0) : (match?.ctScore ?? 0)),
+      kills: freeForAll ? '' : String(team === 1 ? (match?.tScore ?? 0) : (match?.ctScore ?? 0)),
       deaths: '',
       latency: '-',
       color,

@@ -55,3 +55,7 @@ export function teamSpawn(team: 1 | 2, slot: number) {
   if (floor === 3) throw new Error('Dust2 team spawn has no floor')
   return { position: { x, y: y - floor + 0.08, z }, yaw }
 }
+
+export const ALL_SPAWNS: readonly { team: 1 | 2; slot: number; x: number; z: number }[] = ([1, 2] as const).flatMap(
+  (team) => starts[team].map(([x, , z], slot) => ({ team, slot, x, z }))
+)

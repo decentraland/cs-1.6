@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { humanServer } from './helpers/human-server.mjs'
 
 function crossing(options = {}) {
-  const game = humanServer()
+  const game = humanServer({ practice: options.practice })
   const shooter = game.addPlayer('shooter', 1, { x: 95, y: 10.026, z: 52 })
   const target = game.addPlayer('target', options.team ?? 2, { x: 88, y: 10.026, z: 46 })
   game.tick(10)
@@ -84,6 +84,12 @@ test('rewound teammates still block the bullet without taking friendly damage', 
   assert.equal(target.health().current, 100)
   assert.ok(game.logs.some((line) => line.includes('hit=head')))
   assert.equal(game.sent.filter((event) => event.type === 'damageConfirmed').length, 0)
+})
+
+test('in free-for-all Arms Race the same rewound teammate takes the damage', () => {
+  const { game, target } = crossing({ team: 1, practice: { isArmsRace: () => true } })
+  game.shoot('shooter')
+  assert.ok(target.health().current < 100)
 })
 
 test('a validated client head position resolves immediately despite a small avatar smoothing offset', () => {
