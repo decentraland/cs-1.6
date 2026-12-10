@@ -1,4 +1,4 @@
-import ReactEcs, { Label, UiEntity } from '@dcl/sdk/react-ecs'
+import ReactEcs, { UiEntity } from '@dcl/sdk/react-ecs'
 import { engine } from '@dcl/sdk/ecs'
 import { Color4 } from '@dcl/sdk/math'
 import { myProfile } from '@dcl/sdk/network'
@@ -6,7 +6,11 @@ import { MatchLeaderboard } from './components'
 import { getPractice } from './practice'
 import { botIndex, BOT_NAMES, isBotAddress } from './team-rules'
 import { ARMS_RACE_LADDER, armsRaceGun, armsRaceLeader, armsRaceLevel } from './arms-race-rules'
-import { GUNS } from './weapon-profiles'
+import { GUNS, GunId } from './weapon-profiles'
+import { BitmapText } from './bitmap-text'
+import { DEATH_ICONS } from './death-icons'
+import { deathIconKey } from './kill-feed'
+import { Icon } from './kill-feed-ui'
 
 const amber = Color4.create(1, 176 / 255, 0, 1)
 
@@ -28,7 +32,27 @@ export function armsRaceResultTitle(): string {
   return winner ? `${matchPlayerName(winner)} wins the Arms Race!` : 'Arms Race Draw!'
 }
 
-// CS 1.6 HUD text: plain amber lines under the radar, like the round status messages, no panel.
+const dim = Color4.create(1, 80 / 255, 0, 0.45)
+
+function GunSlot(props: { label: string; gun: GunId; top: number; color?: Color4 }) {
+  const icon = DEATH_ICONS[deathIconKey(props.gun)]
+  return (
+    <UiEntity uiTransform={{ positionType: 'absolute', position: { left: 0, top: props.top }, width: 220, height: 24 }}>
+      <BitmapText value={props.label} left={0} width={60} height={24} size={14} color={amber} />
+      <Icon icon={icon} left={64} rowHeight={24} color={props.color} />
+      <BitmapText
+        value={GUNS[props.gun].name}
+        left={64 + icon.rect[2] + 8}
+        width={110}
+        height={24}
+        size={14}
+        color={props.color ?? amber}
+      />
+    </UiEntity>
+  )
+}
+
+// CS 1.6 HUD style under the radar: kill-feed weapon icons and HUD text, no panel.
 export function ArmsRaceHud() {
   const match = getPractice()
   if (!match || match.mode !== 'armsrace' || match.matchOver || !['freeze', 'live'].includes(match.phase)) return null
@@ -40,37 +64,41 @@ export function ArmsRaceHud() {
     playing.map((candidate) => candidate.address)
   )
   const last = ARMS_RACE_LADDER.length - 1
-  const lines: string[] = []
-  if (seat) {
-    const level = armsRaceLevel(match.armsRace, local)
-    lines.push(`Level ${level + 1}/${last + 1}: ${GUNS[armsRaceGun(level)].name}`)
-    lines.push(level >= last ? 'Next: kill to win' : `Next: ${GUNS[armsRaceGun(level + 1)].name}`)
-  }
-  if (leader)
-    lines.push(
-      `Leader: ${leader === local ? 'You' : matchPlayerName(leader)} (${armsRaceLevel(match.armsRace, leader) + 1})`
-    )
+  const level = armsRaceLevel(match.armsRace, local)
+  const leaderText = leader
+    ? `LEADER ${leader === local ? 'YOU' : matchPlayerName(leader)} - LEVEL ${armsRaceLevel(match.armsRace, leader) + 1}`
+    : ''
   return (
     <UiEntity
       uiTransform={{
         positionType: 'absolute',
         position: { left: 22, top: 142 },
-        width: 320,
-        height: 22 * lines.length,
-        flexDirection: 'column',
+        width: 240,
+        height: 110,
         pointerFilter: 'none'
       }}
     >
-      {lines.map((line, index) => (
-        <Label
-          key={String(index)}
-          value={line}
+      {seat && (
+        <BitmapText
+          value={`LEVEL ${level + 1}/${last + 1}`}
+          left={0}
+          top={0}
+          width={200}
+          height={22}
+          size={14}
           color={amber}
-          fontSize={15}
-          textAlign="middle-left"
-          uiTransform={{ width: 320, height: 22, pointerFilter: 'none' }}
         />
-      ))}
+      )}
+      {seat && <GunSlot label="NOW" gun={armsRaceGun(level)} top={24} />}
+      {seat &&
+        (level >= last ? (
+          <BitmapText value="KILL TO WIN" left={0} top={52} width={200} height={24} size={14} color={amber} />
+        ) : (
+          <GunSlot label="NEXT" gun={armsRaceGun(level + 1)} top={52} color={dim} />
+        ))}
+      {leaderText !== '' && (
+        <BitmapText value={leaderText} left={0} top={84} width={240} height={22} size={14} color={amber} />
+      )}
     </UiEntity>
   )
 }

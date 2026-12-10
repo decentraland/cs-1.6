@@ -14,7 +14,17 @@ const nameColor = (team?: number) =>
       ? Color4.create(153 / 255, 204 / 255, 1, 1)
       : Color4.create(1, 0.7, 0, 1)
 
-function Icon({ icon, left, rowHeight }: { icon: DeathIcon; left: number; rowHeight: number }) {
+export function Icon({
+  icon,
+  left,
+  rowHeight,
+  color = iconColor
+}: {
+  icon: DeathIcon
+  left: number
+  rowHeight: number
+  color?: Color4
+}) {
   const [x, y, width, height] = icon.rect
   const u = x / 256,
     right = (x + width) / 256,
@@ -33,7 +43,7 @@ function Icon({ icon, left, rowHeight }: { icon: DeathIcon; left: number; rowHei
         texture: { src: `assets/ui/death-${icon.sprite}.png`, filterMode: 'point' },
         textureMode: 'stretch',
         uvs: [u, bottom, u, top, right, top, right, bottom],
-        color: iconColor
+        color
       }}
     />
   )

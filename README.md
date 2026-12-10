@@ -669,7 +669,7 @@ restarts the match), 6 SPECTATE.
   level. When time runs out the highest level wins, then the most kills; an
   exact tie is a draw.
 - No buying, money, C4, defuse kits or dropped weapons. The HUD shows your level
-  in the money digits, the current/next gun and the leader as HUD text under the
+  in the money digits, the current and next gun as CS 1.6 kill-feed icons and the leader under the
   radar; the radar shows no teammates and the scoreboard lists all players with
   their level.
 
