@@ -662,7 +662,8 @@ restarts the match), 6 SPECTATE.
 
 - Everyone starts with the Glock-18 and respawns two seconds after dying, at the
   Dust2 spawn farthest from every living player (`farthestSpawn`).
-- Three bots play whenever a human does, and they fight each other too.
+- No bots for now (`botFillTeam`); a single player can start a match. The
+  free-for-all bot code (bots fighting each other) is still in `practice.ts`.
 - Each kill moves the killer one gun up a 20-gun ladder (pistols, SMGs,
   shotguns, rifles, AWP). The kill replaces the gun at once, for bots too.
 - A kill with the last gun (AWP) wins. A knife kill also drops the victim one

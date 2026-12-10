@@ -26,15 +26,9 @@ export function hasHumans(state: TeamRoundView, team: number): boolean {
   return state.roster.some((seat) => seat.connected && seat.team === team && !isBotAddress(seat.address))
 }
 
-// Bots fill a playing side only while it has no human and the other side has one. Free-for-all Arms Race
-// keeps them whenever any human plays, on the side with fewer humans (team is only a model and spawn there).
+// Bots fill a playing side only while it has no human and the other side has one. Arms Race has no bots for now.
 export function botFillTeam(state: TeamRoundView): number | undefined {
-  if (state.mode === 'armsrace') {
-    const humans = (team: number) =>
-      state.roster.filter((seat) => seat.connected && seat.team === team && !isBotAddress(seat.address)).length
-    if (!humans(1) && !humans(2)) return undefined
-    return humans(1) < humans(2) ? 1 : 2
-  }
+  if (state.mode === 'armsrace') return undefined
   return [1, 2].find((team) => !hasHumans(state, team) && hasHumans(state, 3 - team))
 }
 
@@ -92,7 +86,12 @@ export function admitToTeam(
 }
 
 // A side counts only if someone connected on it can play the given round (the next one by default).
+// Free-for-all Arms Race only needs one player.
 export function hasBothTeams(state: TeamRoundView, round = state.round + 1): boolean {
+  if (state.mode === 'armsrace')
+    return state.roster.some(
+      (seat) => seat.connected && (seat.team === 1 || seat.team === 2) && seat.eligibleRound <= round
+    )
   return [1, 2].every((team) =>
     state.roster.some((seat) => seat.connected && seat.team === team && seat.eligibleRound <= round)
   )
