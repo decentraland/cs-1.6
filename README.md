@@ -678,14 +678,17 @@ flow is in `practice.ts` (`armsRaceTick`, `syncArmsRaceBots`, `scoreArmsRace`).
 Known limit: a client suspended through a mid-match respawn does not get the
 `missedSpawn` resend, which compares round numbers.
 
-## Team uniforms
+## Players keep their own avatars
 
-Seated human players wear a team outfit from the free base-avatar catalog through
-scene wearables (`AvatarShape` on the player entity): Terrorists a black jacket,
-worn black jeans and a red bandana; Counter-Terrorists a blue jacket and trousers
-with a blue bandana. Every client dresses every player from the synced roster, and
-the profile body shape and colours are kept. Spectators and players who leave get
-their own look back. Bots keep their original CS models.
+Players play as their own Decentraland avatars. While alive with a gun in hand,
+`hold-pose.ts` loops an upper-body scene emote on the local avatar
+(`triggerSceneEmote` with `AvatarMask.AM_UPPER_BODY`), so the arms hold the gun
+while the legs keep running and jumping: `hold_pistol_emote.glb` for pistols,
+`hold_rifle_emote.glb` for every other gun (rules in `hold-pose-rules.ts`). The
+knife, C4, death and a stopped round end it with `stopEmote`. The clips are the
+stock Decentraland Avatar Animations "Grab Idle - Right Hand" and "Grab Idle"; a
+gun-specific pose would need a custom clip authored in Blender on the official
+rig. Other clients may not play scene emotes from Bevy web players.
 
 ## Classic team menu
 
