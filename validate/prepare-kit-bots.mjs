@@ -16,11 +16,11 @@ async function edit(file, from, to) {
 }
 await edit(
   'practice.ts',
-  '  const random = shotRandom(roundSeed, 0x5000 + index)',
+  '  const random = shotRandom(roundSeed, 0x5000 + index + life * 0x100)',
   `  if (index === 0) start = {x:33.2,y:12.6,z:46.5}
   if (index === 1) start = {x:32.6,y:12.6,z:46.5}
   if (index === 0 && getPractice()?.round === 1) account.defuseKit = true
-  const random = shotRandom(roundSeed, 0x5000 + index)`
+  const random = shotRandom(roundSeed, 0x5000 + index + life * 0x100)`
 )
 await edit('c4-review.ts', 'PlayerAddress, PlayerInventory', 'Bot, PlayerAddress, PlayerInventory')
 await edit(

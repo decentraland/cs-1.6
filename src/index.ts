@@ -134,6 +134,7 @@ const Messages = {
   teamLeave: Schemas.Map({}),
   teamRestart: Schemas.Map({}),
   botDifficulty: Schemas.Map({ level: Schemas.String }),
+  matchMode: Schemas.Map({ mode: Schemas.String, minutes: Schemas.Int }),
   matchNotice: Schemas.Map({ address: Schemas.String, message: Schemas.String }),
   playerKill: Schemas.Map({
     killer: Schemas.String,

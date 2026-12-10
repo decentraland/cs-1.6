@@ -1,7 +1,14 @@
 import { rememberAttackTimers } from './weapon-modes'
 import { broadcastReloadSound, broadcastShellReloadSound } from './reload-audio'
 import { surfaceImpacts } from './bullet-impact-rules'
-import { createBotBody, updateBotBody, killBotBody, botBodyHitRegions, clearBotBodies } from './bot-model'
+import {
+  createBotBody,
+  updateBotBody,
+  killBotBody,
+  botBodyHitRegions,
+  clearBotBodies,
+  removeBotBody
+} from './bot-model'
 import { clearGrenades, initializeGrenades, blindedByGrenade, smokeBlocksSight } from './grenades'
 import { botAccount, botAccounts, botArmorHit, buyBotRound, storeBotAmmo } from './bot-economy'
 import type { BotAccount } from './bot-economy'
@@ -25,6 +32,7 @@ import {
   PlayerPose,
   Dead,
   PlayerTeam,
+  PlayerInventory,
   Team
 } from './components'
 import { room } from './index'
@@ -37,7 +45,7 @@ import {
   resetPlayerRewind,
   matchStats
 } from './server'
-import { initializeInventory, spawnInventory } from './inventory'
+import { equipActiveWeapon, initializeInventory, spawnInventory } from './inventory'
 import { canFight, finishRound } from './round-rules'
 import {
   creditPlayer,
@@ -98,6 +106,17 @@ import {
 } from './rewind-rules'
 import type { RewindSample } from './rewind-rules'
 import { bodyHitRegions } from './player-model-rules'
+import {
+  ARMS_RACE_RESPAWN_SECONDS,
+  ArmsRaceEntry,
+  DEFAULT_ARMS_RACE_MINUTES,
+  armsRaceGun,
+  armsRaceLeader,
+  armsRaceLevel,
+  parseArmsRaceMinutes,
+  parseMatchMode,
+  scoreArmsRaceKill
+} from './arms-race-rules'
 export { isBotAddress } from './team-rules'
 
 export interface Attacker {
@@ -139,9 +158,21 @@ const botWorld = groundedBotWorld(bulletWorldTrace)
 const botHistory = new Map<Entity, PositionSample[]>()
 const botRewind = new Map<Entity, RewindSample[]>()
 const botSees = new Map<Entity, boolean>()
+const botDiedAt = new Map<Entity, number>()
+const botLives = new Map<number, number>()
+const armsRaceSpawnSlots = { 1: 0, 2: 0 }
 // Re-sends the match state to every client (getMutable bumps the CRDT timestamp).
 export function touchMatchState() {
   Practice.getMutable(roundEntity)
+}
+
+export function isArmsRace(): boolean {
+  return parseMatchMode(getPractice()?.mode) === 'armsrace'
+}
+
+function roundSeconds(): number {
+  const state = Practice.get(roundEntity)
+  return parseMatchMode(state.mode) === 'armsrace' ? parseArmsRaceMinutes(state.armsRaceMinutes) * 60 : ROUND_SECONDS
 }
 
 // A client that was suspended through a round start never saw its practiceSpawn message.
@@ -232,7 +263,11 @@ function freshMatch() {
     matchOver: false,
     botKills: [0, 0, 0],
     botDeaths: [0, 0, 0],
-    botDifficulty: DEFAULT_BOT_DIFFICULTY
+    botDifficulty: DEFAULT_BOT_DIFFICULTY,
+    mode: 'classic',
+    armsRaceMinutes: DEFAULT_ARMS_RACE_MINUTES,
+    armsRace: [],
+    winner: ''
   }
 }
 
@@ -265,6 +300,18 @@ export function initializePractice() {
     rememberedTeams.delete(context.from.toLowerCase())
     disconnectPlayer(context.from.toLowerCase())
   })
+  room.onMessage('matchMode', (data, context) => {
+    const mode = parseMatchMode(data.mode),
+      minutes = parseArmsRaceMinutes(data.minutes)
+    const match = Practice.get(roundEntity)
+    if (!context || mode !== data.mode || minutes !== data.minutes) return
+    if (!match.roster.some((seat) => seat.connected && seat.address === context.from.toLowerCase())) return
+    if (parseMatchMode(match.mode) === mode && (mode === 'classic' || match.armsRaceMinutes === minutes)) return
+    const state = Practice.getMutable(roundEntity)
+    state.mode = mode
+    state.armsRaceMinutes = minutes
+    restartMatch(true)
+  })
   room.onMessage('teamRestart', (_data, context) => {
     const match = Practice.get(roundEntity)
     if (
@@ -275,30 +322,48 @@ export function initializePractice() {
       )
     )
       return
-    resetEconomy()
-    clearBots()
-    const state = Practice.getMutable(roundEntity)
-    state.ctScore = 0
-    state.tScore = 0
-    state.round = 0
-    state.matchOver = false
-    state.phase = 'waiting'
-    state.remaining = 0
-    state.botKills = [0, 0, 0]
-    state.botDeaths = [0, 0, 0]
-    for (const seat of state.roster) {
-      seat.eligibleRound = 1
-      recordPracticeStats(seat.address, 0, 0, true)
-    }
-    fillBots(state, state.round)
-    if (hasBothTeams(state)) startTeamRound()
+    restartMatch(parseMatchMode(match.mode) === 'armsrace')
   })
   engine.addSystem(practiceSystem)
 }
 
+// Loadouts are rebuilt from scratch when the rules changed or every life starts on a ladder gun.
+function restartMatch(rearm: boolean) {
+  resetEconomy()
+  clearBots()
+  clearDroppedWeapons()
+  clearDefuseKits()
+  clearGrenades()
+  resetBomb(0)
+  const state = Practice.getMutable(roundEntity)
+  state.ctScore = 0
+  state.tScore = 0
+  state.round = 0
+  state.matchOver = false
+  state.phase = 'waiting'
+  state.remaining = 0
+  state.timeLeft = 0
+  state.botKills = [0, 0, 0]
+  state.botDeaths = [0, 0, 0]
+  state.armsRace = []
+  state.winner = ''
+  for (const seat of state.roster) {
+    seat.eligibleRound = 1
+    recordPracticeStats(seat.address, 0, 0, true)
+    const player = rearm ? playerEntity(seat.address) : undefined
+    if (player !== undefined) {
+      resetPlayerRewind(seat.address)
+      PlayerHealth.getMutable(player).current = 0
+      Dead.createOrReplace(player, { deathTime: Date.now() / 1000, respawnTime: 0 })
+    }
+  }
+  refillBots(state, state.round + 1)
+  if (hasBothTeams(state)) startTeamRound()
+}
+
 function benchPlayer(entity: Entity) {
   resetPlayerRewind(PlayerAddress.get(entity).address)
-  if (!Dead.has(entity) && PlayerHealth.get(entity).current > 0) dropDeadPlayer(entity)
+  if (!isArmsRace() && !Dead.has(entity) && PlayerHealth.get(entity).current > 0) dropDeadPlayer(entity)
   PlayerHealth.getMutable(entity).current = 0
   Dead.createOrReplace(entity, { deathTime: Date.now() / 1000, respawnTime: 0 })
 }
@@ -310,7 +375,8 @@ function joinTeam(address: string, team: number) {
     (seat) => seat.address === address && seat.connected && seat.team === team
   )
   const state = Practice.getMutable(roundEntity)
-  const error = admitToTeam(state, address, team)
+  const armsRace = parseMatchMode(state.mode) === 'armsrace'
+  const error = admitToTeam(state, address, team, armsRace)
   if (error) {
     room.send('matchNotice', { address, message: error })
     return
@@ -320,6 +386,13 @@ function joinTeam(address: string, team: number) {
   lastSeen.set(address, Date.now() / 1000)
   PlayerTeam.getMutable(player).team = team
   benchPlayer(player)
+  if (armsRace && !isLobbyPhase(state.phase) && !state.matchOver) {
+    // No rounds to wait for: the arms race tick respawns the player after the usual delay.
+    const seat = state.roster.find((candidate) => candidate.address === address)
+    if (seat) seat.eligibleRound = state.round
+    refillBots(state, state.round)
+    return
+  }
   fillBots(state, state.round)
   if (isLobbyPhase(state.phase) && hasBothTeams(state)) startTeamRound()
 }
@@ -337,6 +410,7 @@ function joinSpectators(address: string) {
   PlayerTeam.getMutable(player).team = Team.NONE
   benchPlayer(player)
   fillBots(state, state.round)
+  if (parseMatchMode(state.mode) === 'armsrace' && !isLobbyPhase(state.phase)) refillBots(state, state.round)
   room.send('spectatorStart', { playerAddress: address, round: state.round })
 }
 
@@ -362,7 +436,8 @@ function disconnectPlayer(address: string) {
     benchPlayer(entity)
     PlayerTeam.getMutable(entity).team = Team.NONE
   }
-  fillBots(state, state.round)
+  if (parseMatchMode(state.mode) === 'armsrace' && !isLobbyPhase(state.phase)) refillBots(state, state.round)
+  else fillBots(state, state.round)
 }
 
 function resetMatch() {
@@ -390,6 +465,52 @@ function enterWaiting(state: { phase: string; timeLeft: number; buyTimeLeft: num
   state.remaining = 0
 }
 
+function spawnPlayer(address: string, team: PlayingTeam, player: Entity, spawn: { position: Vector3; yaw: number }) {
+  const state = Practice.get(roundEntity)
+  const armsRace = parseMatchMode(state.mode) === 'armsrace'
+  const health = PlayerHealth.getMutable(player)
+  const respawning = Dead.has(player)
+  health.current = health.max
+  if (respawning) {
+    health.armor = 0
+    PlayerEquipment.createOrReplace(player, {
+      bombSelected: false,
+      defuseKit: false,
+      helmet: false,
+      nightVision: false,
+      nightVisionOn: false
+    })
+    if (armsRace) armPlayer(player, armsRaceLevel(state.armsRace, address))
+    else spawnInventory(player, team)
+  } else if (armsRace) {
+    armPlayer(player, armsRaceLevel(state.armsRace, address))
+  } else {
+    Weapon.getMutable(player).isReloading = false
+  }
+  PlayerEquipment.getMutable(player).nightVisionOn = false
+  Dead.deleteFrom(player)
+  PlayerTeam.getMutable(player).team = team
+  PlayerPose.createOrReplace(player, { position: spawn.position, valid: true })
+  resetPlayerAccuracy(address, true)
+  lastSpawns.set(address, { position: spawn.position, yaw: spawn.yaw })
+  room.send('practiceSpawn', {
+    playerAddress: address,
+    round: state.round,
+    position: spawn.position,
+    yaw: spawn.yaw,
+    seed: roundSeed
+  })
+}
+
+function armPlayer(player: Entity, level: number) {
+  const gun = GUNS[armsRaceGun(level)]
+  PlayerInventory.createOrReplace(player, {
+    active: gun.id,
+    items: [{ id: gun.id, clip: gun.clip, reserve: gun.reserve }]
+  })
+  equipActiveWeapon(player)
+}
+
 function startTeamRound() {
   const state = Practice.getMutable(roundEntity)
   refillBots(state, state.round + 1)
@@ -400,10 +521,11 @@ function startTeamRound() {
   clearDroppedWeapons()
   clearDefuseKits()
   clearGrenades()
+  const armsRace = parseMatchMode(state.mode) === 'armsrace'
   state.round++
   state.phase = 'freeze'
   state.timeLeft = FREEZE_SECONDS
-  state.buyTimeLeft = BUY_SECONDS
+  state.buyTimeLeft = armsRace ? -1 : BUY_SECONDS
   roundSeed = newRoundSeed()
   roundStarted = Date.now() / 1000
   const slots = { 1: 0, 2: 0 }
@@ -411,42 +533,20 @@ function startTeamRound() {
     if (!seat.connected || (seat.team !== 1 && seat.team !== 2) || isBotAddress(seat.address)) continue
     const player = playerEntity(seat.address)
     if (player === undefined) continue
-    const spawn = teamSpawn(seat.team, slots[seat.team]++)
     seat.eligibleRound = state.round
-    const health = PlayerHealth.getMutable(player)
-    payRoundReward(seat.address)
-    const respawning = Dead.has(player)
-    health.current = health.max
-    if (respawning) {
-      health.armor = 0
-      PlayerEquipment.createOrReplace(player, {
-        bombSelected: false,
-        defuseKit: false,
-        helmet: false,
-        nightVision: false,
-        nightVisionOn: false
-      })
-      spawnInventory(player, seat.team)
-    } else {
-      Weapon.getMutable(player).isReloading = false
-    }
-    PlayerEquipment.getMutable(player).nightVisionOn = false
-    Dead.deleteFrom(player)
-    PlayerTeam.getMutable(player).team = seat.team
-    PlayerPose.createOrReplace(player, { position: spawn.position, valid: true })
-    resetPlayerAccuracy(seat.address, true)
-    lastSpawns.set(seat.address, { position: spawn.position, yaw: spawn.yaw })
-    room.send('practiceSpawn', {
-      playerAddress: seat.address,
-      round: state.round,
-      position: spawn.position,
-      yaw: spawn.yaw,
-      seed: roundSeed
-    })
+    if (!armsRace) payRoundReward(seat.address)
+    spawnPlayer(seat.address, seat.team, player, teamSpawn(seat.team, slots[seat.team]++))
   }
   for (const seat of state.roster) {
     if (seat.connected && seat.team === 0)
       room.send('spectatorStart', { playerAddress: seat.address, round: state.round })
+  }
+  if (armsRace) {
+    armsRaceSpawnSlots[1] = slots[1]
+    armsRaceSpawnSlots[2] = slots[2]
+    syncArmsRaceBots(Date.now() / 1000)
+    resetBomb(state.round)
+    return
   }
   spawnBots(state.roster, slots)
   state.remaining = botEntities.length
@@ -495,7 +595,8 @@ function practiceSystem() {
       updateBotBody(entity, combat, 0, now, false)
     }
   }
-  const buyTimeLeft = buyTimeRemaining(state.phase, now - roundStarted, state.matchOver)
+  const buyTimeLeft =
+    parseMatchMode(state.mode) === 'armsrace' ? -1 : buyTimeRemaining(state.phase, now - roundStarted, state.matchOver)
   if (state.buyTimeLeft !== buyTimeLeft) Practice.getMutable(roundEntity).buyTimeLeft = buyTimeLeft
   for (const seat of state.roster) {
     if (seat.connected && !isBotAddress(seat.address) && now - (lastSeen.get(seat.address) ?? 0) > PLAYER_TIMEOUT)
@@ -532,18 +633,137 @@ function practiceSystem() {
     if (timeLeft === 0) {
       lastBotTick = now
       mutable.phase = 'live'
-      mutable.timeLeft = ROUND_SECONDS
+      mutable.timeLeft = roundSeconds()
       roundStarted = now
     }
     return
   }
   if (state.phase !== 'live') return
-  const timeLeft = Math.max(0, Math.ceil(ROUND_SECONDS - (now - roundStarted)))
+  const timeLeft = Math.max(0, Math.ceil(roundSeconds() - (now - roundStarted)))
   if (state.timeLeft !== timeLeft) Practice.getMutable(roundEntity).timeLeft = timeLeft
+  if (parseMatchMode(state.mode) === 'armsrace') {
+    armsRaceTick(now, timeLeft)
+    return
+  }
   botLoop(now)
   recordBombFrags(tickBomb(true, botBombActors()))
   const winner = teamRoundWinner(Practice.get(roundEntity), isAlive, timeLeft, getBomb()?.phase)
   if (winner) endRound(winner)
+}
+
+// --- arms race ---
+
+function playingSeats(): TeamSeat[] {
+  const state = Practice.get(roundEntity)
+  return state.roster.filter(
+    (seat) => seat.connected && (seat.team === 1 || seat.team === 2) && seat.eligibleRound <= state.round
+  )
+}
+
+function armsRaceSpawn(team: PlayingTeam) {
+  return teamSpawn(team, armsRaceSpawnSlots[team]++)
+}
+
+function armsRaceTick(now: number, timeLeft: number) {
+  if (timeLeft <= 0) {
+    finishArmsRace(
+      armsRaceLeader(
+        Practice.get(roundEntity).armsRace,
+        playingSeats().map((seat) => seat.address)
+      )
+    )
+    return
+  }
+  for (const seat of playingSeats()) {
+    if (isBotAddress(seat.address)) continue
+    const player = playerEntity(seat.address),
+      dead = player === undefined ? undefined : Dead.getOrNull(player)
+    if (player === undefined || !dead || now - dead.deathTime < ARMS_RACE_RESPAWN_SECONDS) continue
+    spawnPlayer(seat.address, seat.team as PlayingTeam, player, armsRaceSpawn(seat.team as PlayingTeam))
+  }
+  syncArmsRaceBots(now)
+  botLoop(now)
+}
+
+// Bot seats change with human joins and leaves mid-match, and dead bots return after the respawn delay.
+function syncArmsRaceBots(now: number) {
+  const seats = new Map(
+    playingSeats()
+      .filter((seat) => isBotAddress(seat.address))
+      .map((seat) => [botIndex(seat.address), seat.team as PlayingTeam])
+  )
+  for (const entity of [...botEntities]) {
+    const bot = Bot.get(entity)
+    const diedAt = botDiedAt.get(entity)
+    if (seats.get(bot.index) !== bot.team || (diedAt !== undefined && now - diedAt >= ARMS_RACE_RESPAWN_SECONDS))
+      removeBot(entity)
+  }
+  for (const [index, team] of seats) {
+    if (botEntities.some((entity) => Bot.get(entity).index === index)) continue
+    const account = botAccount(botAddress(index), team)
+    const gun = GUNS[armsRaceGun(armsRaceLevel(Practice.get(roundEntity).armsRace, botAddress(index)))]
+    account.inventory = { active: gun.id, items: [{ id: gun.id, clip: gun.clip, reserve: gun.reserve }] }
+    account.armor = 0
+    account.helmet = false
+    account.defuseKit = false
+    const spawn = armsRaceSpawn(team)
+    spawnBot(index, team, spawn.position, spawn.yaw, account, now + gun.drawTime)
+  }
+  const remaining = aliveBots().length
+  if (Practice.get(roundEntity).remaining !== remaining) Practice.getMutable(roundEntity).remaining = remaining
+}
+
+function rearmBot(entity: Entity, level: number) {
+  const bot = Bot.get(entity),
+    account = botAccounts.get(botAddress(bot.index))
+  if (!bot.alive || !account) return
+  const gun = GUNS[armsRaceGun(level)],
+    now = Date.now() / 1000
+  const item = { id: gun.id, clip: gun.clip, reserve: gun.reserve }
+  account.inventory = { active: gun.id, items: [item] }
+  const combat = createBotCombat(now + gun.drawTime, gun.id, item)
+  combat.weapon.readyAt = now + gun.drawTime
+  combat.visible = botWeapons.get(entity)?.visible ?? combat.visible
+  botWeapons.set(entity, combat)
+  Bot.getMutable(entity).weapon = gun.id
+}
+
+function scoreArmsRace(attacker: Attacker, victim: { address: string; team: number }) {
+  const state = Practice.get(roundEntity)
+  if (parseMatchMode(state.mode) !== 'armsrace' || state.matchOver || state.phase !== 'live') return
+  if (attacker.team === victim.team) return
+  const levels: ArmsRaceEntry[] = state.armsRace.map((entry) => ({ ...entry }))
+  const result = scoreArmsRaceKill(levels, {
+    killer: attacker.address,
+    victim: victim.address,
+    knife: attacker.weapon.toLowerCase() === 'knife'
+  })
+  Practice.getMutable(roundEntity).armsRace = levels
+  if (result.won) {
+    finishArmsRace(attacker.address)
+    return
+  }
+  if (!result.promoted) return
+  const level = armsRaceLevel(levels, attacker.address)
+  const bot = botEntity(attacker.address)
+  if (bot !== undefined) {
+    rearmBot(bot, level)
+    return
+  }
+  const player = playerEntity(attacker.address)
+  if (player !== undefined && !Dead.has(player) && PlayerHealth.get(player).current > 0) armPlayer(player, level)
+}
+
+function finishArmsRace(winner: string) {
+  const state = Practice.getMutable(roundEntity)
+  const team = state.roster.find((seat) => seat.address === winner)?.team
+  state.winner = winner
+  state.matchOver = true
+  state.phase = team === 2 ? 'won' : team === 1 ? 'lost' : 'draw'
+  state.timeLeft = 0
+  if (team === 2) state.ctScore++
+  else if (team === 1) state.tScore++
+  endedAt = Date.now() / 1000
 }
 
 // --- bots ---
@@ -596,8 +816,17 @@ function spawnBots(roster: readonly TeamSeat[], slots: Record<PlayingTeam, numbe
   }
 }
 
-function spawnBot(index: number, team: PlayingTeam, start: Vector3, yaw: number, account: BotAccount) {
-  const random = shotRandom(roundSeed, 0x5000 + index)
+function spawnBot(
+  index: number,
+  team: PlayingTeam,
+  start: Vector3,
+  yaw: number,
+  account: BotAccount,
+  readyAt = Date.now() / 1000 + 6 + index
+) {
+  const life = botLives.get(index) ?? 0
+  botLives.set(index, life + 1)
+  const random = shotRandom(roundSeed, 0x5000 + index + life * 0x100)
   const navigation = createBotNavigation(start, dust2Navigation, random, (yaw * 180) / Math.PI)
   const entity = engine.addEntity()
   botNavigation.set(entity, navigation)
@@ -613,7 +842,7 @@ function spawnBot(index: number, team: PlayingTeam, start: Vector3, yaw: number,
   const gun = (gunProfile(account.inventory.active) ?? GUNS[team === 2 ? 'usp' : 'glock18']).id
   const stored = account.inventory.items.find((item) => item.id === gun)!
   Bot.create(entity, { index, team, health: 100, name, alive: true, weapon: gun, defuseKit: account.defuseKit })
-  const combat = createBotCombat(Date.now() / 1000 + 6 + index, gun, stored)
+  const combat = createBotCombat(readyAt, gun, stored)
   if (startReload(combat.weapon, Date.now() / 1000, true))
     broadcastReloadSound(botAddress(index), combat.weapon, navigation.position)
   createBotBody(entity, team, combat, Date.now() / 1000)
@@ -643,7 +872,17 @@ function clearBots() {
   botHistory.clear()
   botRewind.clear()
   botSees.clear()
+  botDiedAt.clear()
+  botLives.clear()
   lastBotTick = 0
+}
+
+function removeBot(entity: Entity) {
+  removeBotBody(entity)
+  engine.removeEntity(entity)
+  botEntities.splice(botEntities.indexOf(entity), 1)
+  for (const map of [botWeapons, botSpeeds, botNavigation, botMovements, botHistory, botRewind, botSees, botDiedAt])
+    map.delete(entity)
 }
 
 function botsOfTeam(team: number): Entity[] {
@@ -802,7 +1041,10 @@ function botLoop(now: number) {
   const navigate = dt >= BOT_TICK
   if (navigate) lastBotTick = now
   const humans = aliveHumansByTeam(state)
-  const objectives = state.phase === 'live' ? botObjectives(state.round) : new Map<string, NavPoint>()
+  const objectives =
+    state.phase === 'live' && parseMatchMode(state.mode) !== 'armsrace'
+      ? botObjectives(state.round)
+      : new Map<string, NavPoint>()
   const bots = practiceTargets()
   const hotspots = dust2Hotspots(dust2Navigation)
   const sightings = new Map<Entity, (Enemy & { aim: Vector3 }) | undefined>()
@@ -964,7 +1206,8 @@ function botBombActors(): BombPlayer[] {
 
 // --- damage ---
 
-export function creditKill(attacker: Attacker) {
+export function creditKill(attacker: Attacker, victim?: { address: string; team: number }) {
+  if (victim) scoreArmsRace(attacker, victim)
   creditPlayer(attacker.address, KILL_REWARD)
   if (isBotAddress(attacker.address)) {
     Practice.getMutable(roundEntity).botKills[botIndex(attacker.address)]++
@@ -984,7 +1227,7 @@ export function damageBot(
   if (!canFight(Practice.get(roundEntity)) || !bot?.alive || bot.team === attacker.team) return false
   if (!isBotAddress(attacker.address) && !canPlayRound(attacker.address)) return false
   const result = hurtBot(target, damage, attacker, group, armorRatio)
-  if (result === 'kill') creditKill(attacker)
+  if (result === 'kill') creditKill(attacker, { address: botAddress(bot.index), team: bot.team })
   else if (result === 'hit') {
     const movement = botMovements.get(target),
       position = botNavigation.get(target)?.position
@@ -1032,7 +1275,8 @@ export function hurtBot(
   if (bot.health > 0) return 'hit'
   const combat = botWeapons.get(target),
     navigation = botNavigation.get(target)
-  const dropped = combat && account ? botDeathGun(account, combat) : undefined
+  const armsRace = isArmsRace()
+  const dropped = combat && account && !armsRace ? botDeathGun(account, combat) : undefined
   if (dropped && navigation) {
     const history = botHistory.get(target) ?? [],
       previous = history[history.length - 2],
@@ -1051,11 +1295,12 @@ export function hurtBot(
   }
   botMovements.get(target)?.reset()
   botSpeeds.set(target, 0)
-  if (bot.defuseKit) {
+  if (bot.defuseKit && !armsRace) {
     bot.defuseKit = false
     spawnDefuseKit(navigation?.position ?? Transform.get(target).position)
   }
   bot.alive = false
+  botDiedAt.set(target, Date.now() / 1000)
   MeshCollider.deleteFrom(target)
   killBotBody(target, group, blast, Date.now() / 1000)
   const state = Practice.getMutable(roundEntity)

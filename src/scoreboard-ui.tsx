@@ -8,6 +8,7 @@ import { getBomb } from './bomb'
 import { rankScores } from './scoreboard'
 import { BitmapText, scoreFontSize } from './bitmap-text'
 import { botIndex, BOT_NAMES, isBotAddress } from './team-rules'
+import { armsRaceLevel } from './arms-race-rules'
 
 const amber = Color4.create(1, 176 / 255, 0, 1)
 const colors = [Color4.create(1, 64 / 255, 64 / 255, 1), Color4.create(153 / 255, 204 / 255, 1, 1)]
@@ -81,7 +82,13 @@ export function Scoreboard({ width, height }: { width: number; height: number })
     for (const member of rankScores(members))
       rows.push({
         name: member.name,
-        status: member.dead ? 'Dead' : localTeam === team && getBomb()?.carrier === member.address ? 'Bomb' : '',
+        status: member.dead
+          ? 'Dead'
+          : match?.mode === 'armsrace'
+            ? `Lv ${armsRaceLevel(match.armsRace, member.address) + 1}`
+            : localTeam === team && getBomb()?.carrier === member.address
+              ? 'Bomb'
+              : '',
         kills: String(member.kills),
         deaths: String(member.deaths),
         latency: member.bot ? 'BOT' : '-',

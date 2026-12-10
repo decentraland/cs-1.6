@@ -33,6 +33,7 @@ import {
   canPlayRound,
   playerHeartbeat,
   creditKill,
+  isArmsRace,
   getRoundSeed,
   touchMatchState,
   resendSpawn,
@@ -408,10 +409,10 @@ function killPlayer(target: Entity, attacker?: Attacker, headshot = false) {
   if (Dead.has(target)) return
   const address = PlayerAddress.get(target).address
   resetPlayerRewind(address)
-  dropDeadPlayer(target)
+  if (!isArmsRace()) dropDeadPlayer(target)
   Dead.create(target, { deathTime: Date.now() / 1000, respawnTime: 0 })
   if (attacker?.address === address) recordPracticeStats(address, -1, 0)
-  else if (attacker) creditKill(attacker)
+  else if (attacker) creditKill(attacker, { address, team: PlayerTeam.get(target).team })
   recordPracticeStats(address, 0, 1)
   room.send('playerKill', {
     weapon: attacker?.weapon ?? 'worldspawn',

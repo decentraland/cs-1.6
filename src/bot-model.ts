@@ -58,6 +58,9 @@ export function botBodyHitRegions(entity: Entity, now: number): HitRegion[] {
   const state = BotBodyPose.getOrNull(entity)
   return state ? bodyHitRegions(state.model, state, now) : []
 }
+export function removeBotBody(entity: Entity) {
+  poses.delete(entity)
+}
 export function clearBotBodies() {
   poses.clear()
 }

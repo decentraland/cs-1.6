@@ -41,6 +41,7 @@ import { GrenadeFade } from './grenade-ui'
 import { damagePulse } from './combat-effects'
 import { KillFeedState } from './kill-feed'
 import { KillFeed } from './kill-feed-ui'
+import { ArmsRaceHud, armsRaceResultTitle, isArmsRaceMatch } from './arms-race-ui'
 
 const amber = Color4.create(1, 0.68, 0.2, 0.85)
 const green = Color4.create(0.2, 1, 0.2, 1)
@@ -113,8 +114,10 @@ function GameUI() {
       ? 'Waiting for player position...'
       : ''
   const time = practice?.timeLeft ?? 120
-  const title =
-    practice?.phase === 'won'
+  const armsRace = isArmsRaceMatch()
+  const title = armsRace
+    ? armsRaceResultTitle()
+    : practice?.phase === 'won'
       ? 'Counter-Terrorists Win!'
       : practice?.phase === 'lost'
         ? 'Terrorists Win!'
@@ -145,6 +148,7 @@ function GameUI() {
         clip={weapon?.ammoClip ?? 30}
         reserve={weapon?.ammoReserve ?? 90}
         money={player !== null ? (PlayerMoney.getOrNull(player)?.amount ?? 800) : 800}
+        hideMoney={armsRace}
         seconds={time}
         hideTime={getBomb()?.phase === 'planted'}
         hideAmmo={observing || weaponProfile?.kind === 'knife'}
@@ -153,6 +157,7 @@ function GameUI() {
         ammoIcon={weaponProfile ? AMMO_ICONS[weaponProfile.id] : undefined}
       />
       <Radar width={width} />
+      <ArmsRaceHud width={width} />
       <BombHud width={width} />
       {active && !isSpectating() && !isTouchPlatform() && (
         <Label
@@ -230,7 +235,7 @@ function GameUI() {
       )}
       {playingSeat && player !== null && Dead.has(player) && active && (
         <Label
-          value="Waiting for the next round"
+          value={armsRace ? 'Respawning...' : 'Waiting for the next round'}
           color={amber}
           fontSize={observing ? 15 : 20}
           uiTransform={{

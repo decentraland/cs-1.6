@@ -12,6 +12,14 @@ import { isTouchPlatform } from './platform'
 import { TouchMenu } from './touch-menu-ui'
 import { isBotAddress } from './team-rules'
 import { BOT_DIFFICULTIES, BOT_DIFFICULTY_PROFILES, BotDifficulty, parseBotDifficulty } from './bot-difficulty'
+import {
+  ARMS_RACE_LADDER,
+  ARMS_RACE_MINUTES,
+  DEFAULT_ARMS_RACE_MINUTES,
+  MatchMode,
+  parseMatchMode
+} from './arms-race-rules'
+import { armsRaceResultTitle } from './arms-race-ui'
 
 const transparent = Color4.create(0, 0, 0, 0)
 const briefing = [
@@ -65,6 +73,30 @@ export function setBotDifficulty(level: BotDifficulty) {
   room.send('botDifficulty', { level })
 }
 
+// Changing the mode or the Arms Race time limit restarts the match for everyone.
+export function setMatchMode(mode: MatchMode, minutes = DEFAULT_ARMS_RACE_MINUTES) {
+  room.send('matchMode', { mode, minutes })
+}
+
+const modeChoices: readonly { mode: MatchMode; minutes: number; label: string }[] = [
+  { mode: 'classic', minutes: DEFAULT_ARMS_RACE_MINUTES, label: 'CLASSIC' },
+  ...ARMS_RACE_MINUTES.map((minutes) => ({ mode: 'armsrace' as const, minutes, label: `ARMS ${minutes}M` }))
+]
+
+const armsRaceBriefing = [
+  'Arms Race',
+  '',
+  'Everyone starts with a pistol and',
+  'respawns two seconds after dying.',
+  'Each kill moves you up to the next',
+  `gun, ${ARMS_RACE_LADDER.length} in all, ending with the AWP.`,
+  'A kill with the AWP wins the match.',
+  'A knife kill drops the victim a level.',
+  '',
+  'When time runs out the highest level',
+  'wins. No buying, no bomb.'
+]
+
 // Keys 1/2 mirror Teammenu.res; the explorer has no 5/6 keys so auto assign and spectate stay click-only.
 export function teamMenuInputSystem() {
   if (isTouchPlatform()) return
@@ -92,6 +124,10 @@ export function TeamMenu({ width, height, notice }: { width: number; height: num
   const playingSeat = seat?.team === 1 || seat?.team === 2
   const cursor = getMenuCursor()
   const difficulty = parseBotDifficulty(match?.botDifficulty)
+  const mode = parseMatchMode(match?.mode)
+  const modeSelected = (choice: { mode: MatchMode; minutes: number }) =>
+    choice.mode === mode && (mode === 'classic' || choice.minutes === match?.armsRaceMinutes)
+  const canChooseMode = ready && !!seat
   if (isTouchPlatform()) {
     const row = (label: string, action: () => void, detail = '', enabled = ready) => ({
       label,
@@ -111,6 +147,14 @@ export function TeamMenu({ width, height, notice }: { width: number; height: num
           () => setBotDifficulty(level),
           level === difficulty ? 'SELECTED' : '',
           ready && level !== difficulty
+        )
+      ),
+      ...modeChoices.map((choice) =>
+        row(
+          `MODE: ${choice.label}`,
+          () => setMatchMode(choice.mode, choice.minutes),
+          modeSelected(choice) ? 'SELECTED' : seat ? 'RESTARTS MATCH' : 'JOIN FIRST',
+          canChooseMode && !modeSelected(choice)
         )
       )
     ]
@@ -201,19 +245,46 @@ export function TeamMenu({ width, height, notice }: { width: number; height: num
           action={() => setBotDifficulty(level)}
         />
       ))}
+      <BitmapText
+        value="MODE"
+        left={x(76)}
+        top={y(436)}
+        width={size(100)}
+        height={size(20)}
+        size={font}
+        color={amber}
+      />
+      {modeChoices.map((choice, index) => (
+        <MenuButton
+          key={choice.label}
+          label={modeSelected(choice) ? `[${choice.label}]` : choice.label}
+          left={x(180 + index * 84)}
+          top={y(436)}
+          width={size(76)}
+          height={size(20)}
+          size={font}
+          enabled={canChooseMode && !modeSelected(choice)}
+          cursor={cursor}
+          action={() => setMatchMode(choice.mode, choice.minutes)}
+        />
+      ))}
       <MenuInfoPanel
         layout={layout}
         lines={
-          match?.matchOver
-            ? [
-                match.ctScore > match.tScore ? 'COUNTER-TERRORISTS WIN THE MATCH' : 'TERRORISTS WIN THE MATCH',
-                '',
-                `Counter-Terrorists: ${match.ctScore}`,
-                `Terrorists: ${match.tScore}`,
-                '',
-                'PLAY AGAIN starts a fresh match.'
-              ]
-            : briefing
+          match?.matchOver && mode === 'armsrace'
+            ? [armsRaceResultTitle(), '', 'PLAY AGAIN starts a fresh Arms Race.']
+            : match?.matchOver
+              ? [
+                  match.ctScore > match.tScore ? 'COUNTER-TERRORISTS WIN THE MATCH' : 'TERRORISTS WIN THE MATCH',
+                  '',
+                  `Counter-Terrorists: ${match.ctScore}`,
+                  `Terrorists: ${match.tScore}`,
+                  '',
+                  'PLAY AGAIN starts a fresh match.'
+                ]
+              : mode === 'armsrace'
+                ? armsRaceBriefing
+                : briefing
         }
       />
       <UiEntity

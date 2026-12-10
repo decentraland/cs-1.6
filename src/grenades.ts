@@ -267,7 +267,8 @@ function activate(entity: Entity, flight: Flight, now: number, bodies: readonly 
       const damage = heDamage(Math.hypot(torso.x - blast.x, torso.y - blast.y, torso.z - blast.z))
       if (damage < 1 || (actor.team === flight.attacker.team && actor.address !== flight.attacker.address)) continue
       if (Bot.has(actor.entity)) {
-        if (hurtBot(actor.entity, damage, flight.attacker, 'body', 0.5, true) === 'kill') creditKill(flight.attacker)
+        if (hurtBot(actor.entity, damage, flight.attacker, 'body', 0.5, true) === 'kill')
+          creditKill(flight.attacker, { address: actor.address, team: actor.team })
       } else applyPlayerDamage(flight.attacker, actor.entity, damage, 'body', source, 0.5, true)
       continue
     }

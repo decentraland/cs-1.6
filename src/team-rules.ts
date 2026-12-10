@@ -59,10 +59,15 @@ export function admitSpectator(state: TeamRoundState, address: string): boolean 
   return true
 }
 
-export function admitToTeam(state: TeamRoundState, address: string, team: number): string | undefined {
+export function admitToTeam(
+  state: TeamRoundState,
+  address: string,
+  team: number,
+  switchAnytime = false
+): string | undefined {
   if (team !== 1 && team !== 2) return 'Choose Terrorists or Counter-Terrorists.'
   const seat = state.roster.find((player) => player.address === address)
-  const active = state.phase === 'freeze' || state.phase === 'live'
+  const active = !switchAnytime && (state.phase === 'freeze' || state.phase === 'live')
   if (seat?.team === team && seat.connected) return undefined
   if (active && seat && seat.team !== 0 && seat.team !== team) return 'You can change teams between rounds.'
   if (

@@ -94,6 +94,7 @@ export function humanServer(options = {}) {
     botPositionHistory: () => undefined,
     getRoundSeed: () => 1234,
     creditKill: (attacker) => server.recordPracticeStats(attacker.address, 1, 0),
+    isArmsRace: () => false,
     ...options.practice
   }
   const room = {

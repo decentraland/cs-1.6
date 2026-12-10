@@ -209,7 +209,11 @@ export const Practice = engine.defineComponent('Practice', {
   matchOver: Schemas.Boolean,
   botKills: Schemas.Array(Schemas.Int),
   botDeaths: Schemas.Array(Schemas.Int),
-  botDifficulty: Schemas.String
+  botDifficulty: Schemas.String,
+  mode: Schemas.String,
+  armsRaceMinutes: Schemas.Int,
+  armsRace: Schemas.Array(Schemas.Map({ address: Schemas.String, level: Schemas.Int, kills: Schemas.Int })),
+  winner: Schemas.String
 })
 
 export const Bot = engine.defineComponent('Bot', {

@@ -113,6 +113,7 @@ export function initializeDroppedWeapons() {
     if (
       player === undefined ||
       !match ||
+      match.mode === 'armsrace' ||
       !canHandleWeapons(match) ||
       data.round !== match.round ||
       !livePlayer(address, player) ||

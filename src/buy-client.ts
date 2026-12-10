@@ -26,7 +26,8 @@ export function canOpenBuyMenu() {
     phase: match.phase,
     matchOver: match.matchOver,
     elapsed: BUY_SECONDS - match.buyTimeLeft,
-    inZone: inBuyZone(position, team)
+    inZone: inBuyZone(position, team),
+    armsRace: match.mode === 'armsrace'
   })
 }
 export function isBuyMenuVisible() {

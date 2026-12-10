@@ -119,7 +119,8 @@ export function initializeEconomy() {
       phase: match.phase,
       matchOver: match.matchOver,
       elapsed: roundElapsed(),
-      inZone: !!feet && inBuyZone(feet, team)
+      inZone: !!feet && inBuyZone(feet, team),
+      armsRace: match.mode === 'armsrace'
     }
     const restriction = buyRestriction(buyContext)
     if (restriction) {

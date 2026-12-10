@@ -21,6 +21,7 @@ export interface BuyContext {
   matchOver?: boolean
   elapsed: number
   inZone: boolean
+  armsRace?: boolean
 }
 export type BuyItem = 'kevlar' | 'assaultsuit' | 'defusekit' | 'nightvision' | 'ammo'
 const BUY_PHASES = ['freeze', 'live', 'won', 'lost', 'draw']
@@ -32,6 +33,7 @@ export function buyTimeRemaining(phase: string, elapsed: number, matchOver = fal
 export function buyRestriction(context: BuyContext): string | undefined {
   if (!context.alive || !context.eligible) return 'You must be alive to buy.'
   if (context.matchOver) return 'The match has ended.'
+  if (context.armsRace) return 'Buying is disabled in Arms Race.'
   if (!BUY_PHASES.includes(context.phase)) return 'Buying is unavailable before the round starts.'
   if (!context.inZone) return 'You must be in your buy zone.'
   if (buyTimeRemaining(context.phase, context.elapsed) < 0) return 'The buy time has expired.'

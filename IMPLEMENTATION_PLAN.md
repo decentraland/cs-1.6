@@ -800,6 +800,19 @@ Validation: 384 tests, asset integrity, build and typecheck passed. Owned previe
 processes were closed. Real two-player movement tuning remains unverified.
 
 
+### Arms Race mode (2026-12-10)
+
+Added an Arms Race match mode beside classic Bomb/Defuse, chosen from the team
+menu's MODE row with a 5/10/15 minute limit. One live round, 2 s respawns for
+humans and bots, a 20-gun pistol-to-AWP ladder, a win on an AWP kill, a knife
+demotion, and the time-out leader by level then kills. Buying, money, C4, kits and
+drops are off on the server. Validation: rules tests, the full suite, the build,
+and a Node harness that runs the real `server.ts` + `practice.ts` through
+promotion, bot and human respawn, a knife demotion, an AWP win, PLAY AGAIN, a
+time-out win and a return to classic. Not yet checked in a real client: the
+hosted Bevy web welcome screen now shows PLAY AS GUEST, which `validate/smoke.mjs`
+cannot click.
+
 ## Short mobile-fire cadence trace and rejection diagnostics
 
 The isolated 2026-09-22 headless Bevy trace accepted IDs 1–8, consumed eight

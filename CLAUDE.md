@@ -66,7 +66,7 @@ The explorer only exposes a fixed set of input actions (no Tab, B, G, 5, 6, righ
 
 ## Match Model
 
-One match per realm. Picking a team starts the freeze immediately; a playing side with no connected human is filled with three bots (`BOT_FILL`, `BOT_NAMES`, addresses `bot:<index>`, `isBotAddress`). Bots leave when a human joins their side at the next round; the match resets when every human leaves. Bot seats live in the same roster as humans; bot entities carry `Bot`, `GltfContainer`, `Animator` and `BotBodyPose` and are synced from the server. `Practice.botDifficulty` (easy/normal/hard/expert, `bot-difficulty.ts`) is match-wide, set from the team menu's BOT SKILL row via the `botDifficulty` message, and gates bot reaction, attack delay and aim error.
+One match per realm, in `Practice.mode` `classic` or `armsrace` (`arms-race-rules.ts`: one live round, 2 s respawns, gun ladder, no economy/C4/drops; `matchMode` message from the team menu restarts the match). Picking a team starts the freeze immediately; a playing side with no connected human is filled with three bots (`BOT_FILL`, `BOT_NAMES`, addresses `bot:<index>`, `isBotAddress`). Bots leave when a human joins their side at the next round; the match resets when every human leaves. Bot seats live in the same roster as humans; bot entities carry `Bot`, `GltfContainer`, `Animator` and `BotBodyPose` and are synced from the server. `Practice.botDifficulty` (easy/normal/hard/expert, `bot-difficulty.ts`) is match-wide, set from the team menu's BOT SKILL row via the `botDifficulty` message, and gates bot reaction, attack delay and aim error.
 
 ## Camera
 
@@ -220,7 +220,7 @@ Browser timers are unavailable in SDK7. Use `delay(ms, callback)` from `src/dela
 
 ### Rounds and Respawn
 
-Death and respawn are round-based, not per-player timers. The server marks `Dead`, waits for the round result, then spawns everyone on the next round through `practiceSpawn`; clients teleport with `movePlayerTo` from `~system/RestrictedActions` and never modify their own health or transform.
+Death and respawn are round-based, not per-player timers. The server marks `Dead`, waits for the round result, then spawns everyone on the next round through `practiceSpawn`; clients teleport with `movePlayerTo` from `~system/RestrictedActions` and never modify their own health or transform. Arms Race is the exception: `armsRaceTick` respawns each dead human and bot two seconds after death within the same round.
 
 ### Client vs Server Systems
 
