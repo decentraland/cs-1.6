@@ -652,8 +652,10 @@ flash also ignores pointer input. A focused browser reproduction is in
 
 ## Arms Race mode
 
-The team menu's **MODE** row switches the whole match between CLASSIC and Arms
-Race with a 5, 10 or 15 minute limit; any seated player can change it, and it
+Arms Race is the default and currently the only offered mode: CLASSIC is still
+implemented but hidden from the menu and refused by the server
+(`PLAYABLE_MATCH_MODES` in `src/arms-race-rules.ts`). The team menu's **MODE**
+row picks a 5, 10 or 15 minute limit; any seated player can change it, and it
 restarts the match. Arms Race is one long live round on the same T/CT teams and
 bot fill, with BOT SKILL still setting bot difficulty:
 

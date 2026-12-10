@@ -2,6 +2,9 @@ import type { GunId } from './weapon-profiles'
 
 export type MatchMode = 'classic' | 'armsrace'
 export const MATCH_MODES: readonly MatchMode[] = ['classic', 'armsrace']
+// Classic stays implemented but is not offered while Arms Race is the only playable mode.
+export const PLAYABLE_MATCH_MODES: readonly MatchMode[] = ['armsrace']
+export const DEFAULT_MATCH_MODE: MatchMode = 'armsrace'
 export const MATCH_MODE_LABELS: Record<MatchMode, string> = { classic: 'CLASSIC', armsrace: 'ARMS RACE' }
 export const ARMS_RACE_MINUTES: readonly number[] = [5, 10, 15]
 export const DEFAULT_ARMS_RACE_MINUTES = 10

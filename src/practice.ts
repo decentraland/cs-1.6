@@ -115,7 +115,9 @@ import {
   armsRaceLevel,
   parseArmsRaceMinutes,
   parseMatchMode,
-  scoreArmsRaceKill
+  scoreArmsRaceKill,
+  DEFAULT_MATCH_MODE,
+  PLAYABLE_MATCH_MODES
 } from './arms-race-rules'
 export { isBotAddress } from './team-rules'
 
@@ -264,7 +266,7 @@ function freshMatch() {
     botKills: [0, 0, 0],
     botDeaths: [0, 0, 0],
     botDifficulty: DEFAULT_BOT_DIFFICULTY,
-    mode: 'classic',
+    mode: DEFAULT_MATCH_MODE,
     armsRaceMinutes: DEFAULT_ARMS_RACE_MINUTES,
     armsRace: [],
     winner: ''
@@ -304,7 +306,7 @@ export function initializePractice() {
     const mode = parseMatchMode(data.mode),
       minutes = parseArmsRaceMinutes(data.minutes)
     const match = Practice.get(roundEntity)
-    if (!context || mode !== data.mode || minutes !== data.minutes) return
+    if (!context || mode !== data.mode || minutes !== data.minutes || !PLAYABLE_MATCH_MODES.includes(mode)) return
     if (!match.roster.some((seat) => seat.connected && seat.address === context.from.toLowerCase())) return
     if (parseMatchMode(match.mode) === mode && (mode === 'classic' || match.armsRaceMinutes === minutes)) return
     const state = Practice.getMutable(roundEntity)

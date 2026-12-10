@@ -17,7 +17,8 @@ import {
   ARMS_RACE_MINUTES,
   DEFAULT_ARMS_RACE_MINUTES,
   MatchMode,
-  parseMatchMode
+  parseMatchMode,
+  PLAYABLE_MATCH_MODES
 } from './arms-race-rules'
 import { armsRaceResultTitle } from './arms-race-ui'
 
@@ -79,9 +80,9 @@ export function setMatchMode(mode: MatchMode, minutes = DEFAULT_ARMS_RACE_MINUTE
 }
 
 const modeChoices: readonly { mode: MatchMode; minutes: number; label: string }[] = [
-  { mode: 'classic', minutes: DEFAULT_ARMS_RACE_MINUTES, label: 'CLASSIC' },
+  { mode: 'classic' as const, minutes: DEFAULT_ARMS_RACE_MINUTES, label: 'CLASSIC' },
   ...ARMS_RACE_MINUTES.map((minutes) => ({ mode: 'armsrace' as const, minutes, label: `ARMS ${minutes}M` }))
-]
+].filter((choice) => PLAYABLE_MATCH_MODES.includes(choice.mode))
 
 const armsRaceBriefing = [
   'Arms Race',
