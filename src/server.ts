@@ -19,6 +19,7 @@ import {
   PlayerPose,
   Dead,
   PlayerStats,
+  PlayerPing,
   MatchLeaderboard,
   Weapon,
   Bot,
@@ -487,6 +488,7 @@ export function setupServerAuthoritative() {
   PlayerStats.validateBeforeChange((value) => {
     return value.senderAddress === AUTH_SERVER_PEER_ID
   })
+  PlayerPing.validateBeforeChange((value) => value.senderAddress === AUTH_SERVER_PEER_ID)
 
   // Only server can modify match leaderboard
   MatchLeaderboard.validateBeforeChange((value) => {
@@ -564,7 +566,10 @@ export function setupServerMessageHandlers() {
     if (!context) return
     const address = context.from.toLowerCase()
     if (!playerEntities.has(address)) return
-    humanLatency.acknowledge(address, data.token, Date.now() / 1000)
+    if (!humanLatency.acknowledge(address, data.token, Date.now() / 1000)) return
+    const entity = playerEntities.get(address)!
+    const ms = Math.round((humanLatency.lastRtt(address) ?? 0) * 1000)
+    if (PlayerPing.getOrNull(entity)?.ms !== ms) PlayerPing.createOrReplace(entity, { ms })
   })
   // SERVER: Handle player join
   // Workaround for clients whose synced state went stale while suspended: decentraland/sdk#1198.
@@ -586,6 +591,7 @@ export function setupServerMessageHandlers() {
         PlayerTeam,
         PlayerPose,
         PlayerStats,
+        PlayerPing,
         Weapon
       ]) {
         if (component.has(player)) component.getMutable(player)
@@ -642,6 +648,7 @@ export function setupServerMessageHandlers() {
       PlayerPose.componentId,
       Dead.componentId,
       PlayerStats.componentId,
+      PlayerPing.componentId,
       Weapon.componentId
     ])
 

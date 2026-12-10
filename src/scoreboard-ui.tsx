@@ -2,7 +2,7 @@ import ReactEcs, { UiEntity } from '@dcl/sdk/react-ecs'
 import { engine } from '@dcl/sdk/ecs'
 import { Color4 } from '@dcl/sdk/math'
 import { myProfile } from '@dcl/sdk/network'
-import { Bot, Dead, MatchLeaderboard, PlayerAddress, PlayerStats } from './components'
+import { Bot, Dead, MatchLeaderboard, PlayerAddress, PlayerPing, PlayerStats } from './components'
 import { getPractice } from './practice'
 import { getBomb } from './bomb'
 import { rankScores } from './scoreboard'
@@ -54,6 +54,7 @@ export function Scoreboard({ width, height }: { width: number; height: number })
               kills: match?.botKills[index] ?? 0,
               deaths: match?.botDeaths[index] ?? 0,
               dead: !bot?.alive,
+              ping: undefined as number | undefined,
               bot: true
             }
           ]
@@ -66,6 +67,7 @@ export function Scoreboard({ width, height }: { width: number; height: number })
             address: seat.address,
             name: names.get(seat.address) ?? seat.address.slice(0, 10) + '...',
             dead: Dead.has(human.entity),
+            ping: PlayerPing.getOrNull(human.entity)?.ms,
             bot: false
           }
         ]
@@ -91,7 +93,7 @@ export function Scoreboard({ width, height }: { width: number; height: number })
               : '',
         kills: String(member.kills),
         deaths: String(member.deaths),
-        latency: member.bot ? 'BOT' : '-',
+        latency: member.bot ? 'BOT' : member.ping ? String(member.ping) : '-',
         color,
         local: member.address === local
       })

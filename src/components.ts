@@ -122,6 +122,10 @@ export const PlayerStats = engine.defineComponent('PlayerStats', {
   assists: Schemas.Int
 })
 
+export const PlayerPing = engine.defineComponent('PlayerPing', {
+  ms: Schemas.Int
+})
+
 export const PlayerEquipment = engine.defineComponent('PlayerEquipment', {
   bombSelected: Schemas.Boolean,
   defuseKit: Schemas.Boolean,

@@ -107,3 +107,11 @@ test('maximum-latency shots still have history when cadence queues them for a la
   game.tick(11.04)
   assert.equal(target.health().current, 0)
 })
+
+test('the measured round trip is published on the player for the scoreboard', () => {
+  const game = humanServer()
+  const shooter = game.addPlayer('shooter', 1, { x: 95, y: 10.026, z: 52 })
+  game.tick(10)
+  game.echo('shooter', 10.4)
+  assert.equal(game.component('PlayerPing').get(shooter.id)?.ms, 400)
+})

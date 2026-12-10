@@ -53,6 +53,11 @@ export class HumanLatency {
     return true
   }
 
+  lastRtt(address: string): number | undefined {
+    const samples = this.peers.get(address)?.samples
+    return samples?.[samples.length - 1]?.rtt
+  }
+
   viewTime(address: string, receivedAt: number): { at: number; rtt?: number; delay: number } {
     const recent = this.peers
       .get(address)
