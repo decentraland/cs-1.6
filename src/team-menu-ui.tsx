@@ -17,6 +17,7 @@ import {
   ARMS_RACE_MINUTES,
   DEFAULT_ARMS_RACE_MINUTES,
   MatchMode,
+  parseArmsRaceMinutes,
   parseMatchMode,
   PLAYABLE_MATCH_MODES
 } from './arms-race-rules'
@@ -85,10 +86,11 @@ const modeChoices: readonly { mode: MatchMode; minutes: number; label: string }[
 ].filter((choice) => PLAYABLE_MATCH_MODES.includes(choice.mode))
 
 const armsRaceBriefing = [
-  'Arms Race',
+  'Arms Race - Free For All',
   '',
-  'Everyone starts with a pistol and',
-  'respawns two seconds after dying.',
+  'Everyone is your enemy, bots included.',
+  'You start with a pistol and respawn',
+  'two seconds after dying.',
   'Each kill moves you up to the next',
   `gun, ${ARMS_RACE_LADDER.length} in all, ending with the AWP.`,
   'A kill with the AWP wins the match.',
@@ -106,10 +108,13 @@ export function teamMenuInputSystem() {
   if (!one && !two) joinKeyDown = false
   if (joinKeyDown || !isTeamMenuOpen() || !isLocalPlayerReady() || inputSystem.isPressed(InputAction.IA_MODIFIER))
     return
+  const armsRace = parseMatchMode(getPractice()?.mode) === 'armsrace'
   if (inputSystem.isTriggered(InputAction.IA_ACTION_3, PointerEventType.PET_DOWN)) {
     joinKeyDown = true
-    joinTeam(1)
-  } else if (inputSystem.isTriggered(InputAction.IA_ACTION_4, PointerEventType.PET_DOWN)) {
+    if (armsRace) autoAssignTeam()
+    else joinTeam(1)
+  } else if (armsRace) return
+  else if (inputSystem.isTriggered(InputAction.IA_ACTION_4, PointerEventType.PET_DOWN)) {
     joinKeyDown = true
     joinTeam(2)
   }
@@ -129,6 +134,17 @@ export function TeamMenu({ width, height, notice }: { width: number; height: num
   const modeSelected = (choice: { mode: MatchMode; minutes: number }) =>
     choice.mode === mode && (mode === 'classic' || choice.minutes === match?.armsRaceMinutes)
   const canChooseMode = ready && !!seat
+  if (mode === 'armsrace')
+    return (
+      <ArmsRaceMenu
+        width={width}
+        height={height}
+        notice={notice}
+        seat={seat}
+        difficulty={difficulty}
+        canChooseMode={canChooseMode}
+      />
+    )
   if (isTouchPlatform()) {
     const row = (label: string, action: () => void, detail = '', enabled = ready) => ({
       label,
@@ -272,20 +288,16 @@ export function TeamMenu({ width, height, notice }: { width: number; height: num
       <MenuInfoPanel
         layout={layout}
         lines={
-          match?.matchOver && mode === 'armsrace'
-            ? [armsRaceResultTitle(), '', 'PLAY AGAIN starts a fresh Arms Race.']
-            : match?.matchOver
-              ? [
-                  match.ctScore > match.tScore ? 'COUNTER-TERRORISTS WIN THE MATCH' : 'TERRORISTS WIN THE MATCH',
-                  '',
-                  `Counter-Terrorists: ${match.ctScore}`,
-                  `Terrorists: ${match.tScore}`,
-                  '',
-                  'PLAY AGAIN starts a fresh match.'
-                ]
-              : mode === 'armsrace'
-                ? armsRaceBriefing
-                : briefing
+          match?.matchOver
+            ? [
+                match.ctScore > match.tScore ? 'COUNTER-TERRORISTS WIN THE MATCH' : 'TERRORISTS WIN THE MATCH',
+                '',
+                `Counter-Terrorists: ${match.ctScore}`,
+                `Terrorists: ${match.tScore}`,
+                '',
+                'PLAY AGAIN starts a fresh match.'
+              ]
+            : briefing
         }
       />
       <UiEntity
@@ -313,6 +325,110 @@ export function TeamMenu({ width, height, notice }: { width: number; height: num
           />
         )}
       </UiEntity>
+    </MenuFrame>
+  )
+}
+
+function cycle<T>(values: readonly T[], current: T): T {
+  return values[(values.indexOf(current) + 1) % values.length]
+}
+
+// Free-for-all keeps the CS 1.6 team menu frame: one numbered list on the left, the briefing on the right.
+function ArmsRaceMenu(props: {
+  width: number
+  height: number
+  notice?: string
+  seat?: { team: number }
+  difficulty: BotDifficulty
+  canChooseMode: boolean
+}) {
+  const { width, height, notice, seat, difficulty, canChooseMode } = props
+  const layout = menuLayout(width, height)
+  const { x, y, size, font } = layout
+  const match = getPractice()
+  const ready = isLocalPlayerReady()
+  const cursor = getMenuCursor()
+  const playing = seat?.team === 1 || seat?.team === 2
+  const minutes = parseArmsRaceMinutes(match?.armsRaceMinutes)
+  const players = (match?.roster ?? []).filter(
+    (candidate) => candidate.connected && (candidate.team === 1 || candidate.team === 2)
+  ).length
+  const skill = BOT_DIFFICULTY_PROFILES[difficulty].label
+  const nextSkill = () => setBotDifficulty(cycle(BOT_DIFFICULTIES, difficulty))
+  const nextMinutes = () => setMatchMode('armsrace', cycle(ARMS_RACE_MINUTES, minutes))
+  const status = seat ? (seat.team === 0 ? 'SPECTATING' : 'IN THE GAME') : ready ? '' : 'CONNECTING...'
+  if (isTouchPlatform()) {
+    const row = (label: string, action: () => void, detail = '', enabled = ready) => ({
+      label,
+      action,
+      detail: ready ? detail : 'CONNECTING...',
+      enabled,
+      info: []
+    })
+    const rows = [
+      row('JOIN GAME', autoAssignTeam, playing ? 'JOINED' : `${players} playing`, ready && !playing),
+      row('SPECTATE', spectateTeam),
+      row(`BOT SKILL: ${skill}`, nextSkill),
+      row(`TIME LIMIT: ${minutes} MIN`, nextMinutes, seat ? 'RESTARTS MATCH' : 'JOIN FIRST', canChooseMode)
+    ]
+    if (seat) rows.push(row(seat.team === 0 ? 'LEAVE SPECTATOR' : 'LEAVE GAME', leaveTeam))
+    if (playing && match?.matchOver) rows.push(row('PLAY AGAIN', restartTeamMatch))
+    return (
+      <TouchMenu
+        width={width}
+        height={height}
+        title="ARMS RACE"
+        notice={notice}
+        rows={rows}
+        onClose={spectatorMenu.open ? () => spectatorMenu.close() : undefined}
+      />
+    )
+  }
+  const row = (label: string, top: number, action: () => void, enabled = ready) => (
+    <MenuButton
+      label={label}
+      left={x(76)}
+      top={y(top)}
+      width={size(148)}
+      height={size(20)}
+      size={font}
+      enabled={enabled}
+      cursor={cursor}
+      action={action}
+    />
+  )
+  return (
+    <MenuFrame width={width} height={height} title="ARMS RACE" layout={layout} notice={notice}>
+      {row('1 JOIN GAME', 116, autoAssignTeam, ready && !playing)}
+      {row(`2 BOT SKILL: ${skill}`, 148, nextSkill)}
+      {row(`3 TIME: ${minutes} MIN`, 180, nextMinutes, canChooseMode)}
+      {row('6 SPECTATE', 244, spectateTeam)}
+      {seat && row(seat.team === 0 ? 'LEAVE SPECTATOR' : 'LEAVE GAME', 308, leaveTeam)}
+      {status !== '' && (
+        <BitmapText
+          value={status}
+          left={x(76)}
+          top={y(340)}
+          width={size(148)}
+          height={size(20)}
+          size={font}
+          color={seat ? amber : disabled}
+        />
+      )}
+      {playing && match?.matchOver && row('PLAY AGAIN', 372, restartTeamMatch)}
+      {spectatorMenu.open &&
+        row('RESUME SPECTATING', 372, () => {
+          spectatorMenu.close()
+          capturePointer()
+        })}
+      <MenuInfoPanel
+        layout={layout}
+        lines={
+          match?.matchOver
+            ? [armsRaceResultTitle(), '', 'PLAY AGAIN starts a fresh Arms Race.']
+            : [...armsRaceBriefing, '', 'Changing the time limit restarts the match.']
+        }
+      />
     </MenuFrame>
   )
 }

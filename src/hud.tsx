@@ -85,6 +85,7 @@ export function Hud(props: {
   hideClip?: boolean
   hidePlayerStats?: boolean
   hideMoney?: boolean
+  level?: number
   ammoIcon?: Rect
 }) {
   const scale = Math.min(1, props.width / 640)
@@ -198,6 +199,9 @@ export function Hud(props: {
       )}
       {!props.hidePlayerStats && !props.hideMoney && (
         <NumberSprites value={props.money} places={5} left={moneyX + 18 * scale} top={moneyY} scale={scale} />
+      )}
+      {!props.hidePlayerStats && props.level !== undefined && (
+        <NumberSprites value={props.level} places={5} left={moneyX + 18 * scale} top={moneyY} scale={scale} />
       )}
     </UiEntity>
   )

@@ -42,6 +42,7 @@ import { damagePulse } from './combat-effects'
 import { KillFeedState } from './kill-feed'
 import { KillFeed } from './kill-feed-ui'
 import { ArmsRaceHud, armsRaceResultTitle, isArmsRaceMatch } from './arms-race-ui'
+import { armsRaceLevel } from './arms-race-rules'
 
 const amber = Color4.create(1, 0.68, 0.2, 0.85)
 const green = Color4.create(0.2, 1, 0.2, 1)
@@ -149,6 +150,7 @@ function GameUI() {
         reserve={weapon?.ammoReserve ?? 90}
         money={player !== null ? (PlayerMoney.getOrNull(player)?.amount ?? 800) : 800}
         hideMoney={armsRace}
+        level={armsRace && playingSeat ? armsRaceLevel(practice!.armsRace, seat.address) + 1 : undefined}
         seconds={time}
         hideTime={getBomb()?.phase === 'planted'}
         hideAmmo={observing || weaponProfile?.kind === 'knife'}
@@ -157,7 +159,7 @@ function GameUI() {
         ammoIcon={weaponProfile ? AMMO_ICONS[weaponProfile.id] : undefined}
       />
       <Radar width={width} />
-      <ArmsRaceHud width={width} />
+      <ArmsRaceHud />
       <BombHud width={width} />
       {active && !isSpectating() && !isTouchPlatform() && (
         <Label
@@ -302,7 +304,7 @@ function GameUI() {
         />
       )}
       {scoreboard && <Scoreboard width={width} height={height} />}
-      {active && enemyBots && !isTouchPlatform() && (
+      {active && enemyBots && !armsRace && !isTouchPlatform() && (
         <Label
           value={`Enemies left: ${practice?.remaining ?? 0}`}
           color={amber}

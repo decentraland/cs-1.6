@@ -28,7 +28,8 @@ export function armsRaceResultTitle(): string {
   return winner ? `${matchPlayerName(winner)} wins the Arms Race!` : 'Arms Race Draw!'
 }
 
-export function ArmsRaceHud({ width }: { width: number }) {
+// CS 1.6 HUD text: plain amber lines under the radar, like the round status messages, no panel.
+export function ArmsRaceHud() {
   const match = getPractice()
   if (!match || match.mode !== 'armsrace' || match.matchOver || !['freeze', 'live'].includes(match.phase)) return null
   const local = myProfile.userId?.toLowerCase() ?? ''
@@ -42,21 +43,19 @@ export function ArmsRaceHud({ width }: { width: number }) {
   const lines: string[] = []
   if (seat) {
     const level = armsRaceLevel(match.armsRace, local)
-    lines.push(
-      `LEVEL ${level + 1}/${last + 1}  ${GUNS[armsRaceGun(level)].name}` +
-        (level >= last ? '  -  KILL TO WIN' : `  >  ${GUNS[armsRaceGun(level + 1)].name}`)
-    )
+    lines.push(`Level ${level + 1}/${last + 1}: ${GUNS[armsRaceGun(level)].name}`)
+    lines.push(level >= last ? 'Next: kill to win' : `Next: ${GUNS[armsRaceGun(level + 1)].name}`)
   }
   if (leader)
     lines.push(
-      `LEADER: ${leader === local ? 'YOU' : matchPlayerName(leader)} (LEVEL ${armsRaceLevel(match.armsRace, leader) + 1})`
+      `Leader: ${leader === local ? 'You' : matchPlayerName(leader)} (${armsRaceLevel(match.armsRace, leader) + 1})`
     )
   return (
     <UiEntity
       uiTransform={{
         positionType: 'absolute',
-        position: { top: 12, left: (width - 460) / 2 },
-        width: 460,
+        position: { left: 22, top: 142 },
+        width: 320,
         height: 22 * lines.length,
         flexDirection: 'column',
         pointerFilter: 'none'
@@ -67,8 +66,9 @@ export function ArmsRaceHud({ width }: { width: number }) {
           key={String(index)}
           value={line}
           color={amber}
-          fontSize={index === 0 ? 16 : 13}
-          uiTransform={{ width: 460, height: 22, pointerFilter: 'none' }}
+          fontSize={15}
+          textAlign="middle-left"
+          uiTransform={{ width: 320, height: 22, pointerFilter: 'none' }}
         />
       ))}
     </UiEntity>
