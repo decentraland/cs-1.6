@@ -31,7 +31,8 @@ import {
   PointerLock,
   AvatarModifierArea,
   AvatarModifierType,
-  AvatarShape
+  AvatarShape,
+  timers
 } from '@dcl/sdk/ecs'
 import { Vector3, Color4 } from '@dcl/sdk/math'
 import { myProfile, isStateSyncronized } from '@dcl/sdk/network'
@@ -49,7 +50,6 @@ import {
   Bot,
   ServerClock
 } from './components'
-import { delay } from './delaySystem'
 import { room } from './index'
 import { getPractice, canPlayRound } from './practice'
 import { attachWeaponModel, updateWeaponView, predictKnifeAttack, predictWeaponShot } from './weapon-view'
@@ -185,7 +185,7 @@ export function requestCameraPointerLock(locked = true) {
 export function requestPointerLock(locked: boolean) {
   const request = engine.addEntity()
   PointerLock.create(request, { isPointerLocked: locked })
-  delay(1000, () => engine.removeEntity(request))
+  timers.setTimeout(() => engine.removeEntity(request), 1000)
   requestCameraPointerLock(locked)
 }
 
@@ -314,7 +314,7 @@ export function globalShootingSystem() {
     ) {
       const request = engine.addEntity()
       PointerLock.create(request, { isPointerLocked: true })
-      delay(1000, () => engine.removeEntity(request))
+      timers.setTimeout(() => engine.removeEntity(request), 1000)
     }
     isMouseButtonDown = false
     isSecondaryActionDown = false

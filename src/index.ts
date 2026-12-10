@@ -1,10 +1,10 @@
 import { engine, Schemas } from '@dcl/sdk/ecs'
+import { teamUniformSystem } from './team-uniforms'
 import { registerMessages, isServer } from '@dcl/sdk/network'
 import { initializeNightVision } from './nightvision'
 import { initializePractice } from './practice'
 import { weaponSystem } from './systems'
 import { setupUI } from './ui'
-import { delaySystem } from './delaySystem'
 import { initializeFalling } from './falling'
 import { setupServerAuthoritative, initializeServerEntities, setupServerMessageHandlers } from './server'
 import { setupClientMessageHandlers, addClientSystems } from './client'
@@ -198,9 +198,6 @@ export const room = registerMessages(Messages)
 export function main() {
   console.log('Starting CS 1.6 scene :)')
 
-  // Add game systems
-  engine.addSystem(delaySystem)
-
   // Set up multiplayer
   if (isServer()) {
     setupServerAuthoritative()
@@ -213,6 +210,7 @@ export function main() {
   } else {
     setupClientMessageHandlers()
     addClientSystems()
+    engine.addSystem(teamUniformSystem)
     setupUI()
   }
 }

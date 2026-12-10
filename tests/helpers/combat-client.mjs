@@ -134,7 +134,8 @@ export function combatClient(options = {}) {
         inputSystem: input,
         TouchScreenControls: component('TouchScreenControls'),
         MeshRenderer: { setSphere() {} },
-        Material: { setPbrMaterial() {} }
+        Material: { setPbrMaterial() {} },
+        timers: { setTimeout() {} }
       },
       { get: (target, key) => (key in target ? target[key] : component(key)) }
     ),

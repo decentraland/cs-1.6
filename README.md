@@ -672,6 +672,15 @@ flow is in `practice.ts` (`armsRaceTick`, `syncArmsRaceBots`, `scoreArmsRace`).
 Known limit: a client suspended through a mid-match respawn does not get the
 `missedSpawn` resend, which compares round numbers.
 
+## Team uniforms
+
+Seated human players wear a team outfit from the free base-avatar catalog through
+scene wearables (`AvatarShape` on the player entity): Terrorists a black jacket,
+worn black jeans and a red bandana; Counter-Terrorists a blue jacket and trousers
+with a blue bandana. Every client dresses every player from the synced roster, and
+the profile body shape and colours are kept. Spectators and players who leave get
+their own look back. Bots keep their original CS models.
+
 ## Classic team menu
 
 The selection screen uses the original `Teammenu.res` 640×480 coordinates,

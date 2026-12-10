@@ -37,8 +37,7 @@ function client(gun, target, options = {}) {
     plan: () => aimShot(aiming(gun, options)),
     modules: {
       './ballistics': ballistics,
-      './hit-regions': load('hit-regions'),
-      './delaySystem': { delay() {} }
+      './hit-regions': load('hit-regions')
     }
   })
   Object.assign(f.weapon, {

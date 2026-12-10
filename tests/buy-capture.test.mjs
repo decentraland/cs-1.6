@@ -23,8 +23,7 @@ function fixture() {
         predictCameraKick() {},
         pendingCameraShots: () => 0
       },
-      './footsteps': { resetFootsteps() {} },
-      './delaySystem': { delay() {} }
+      './footsteps': { resetFootsteps() {} }
     }
   })
   f.state.mobile = false

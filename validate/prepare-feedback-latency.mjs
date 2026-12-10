@@ -15,7 +15,7 @@ assert.ok(source.includes(start) && source.includes(end), 'expected unmodified s
 source = source.replace(start, '      const shotFeedback = {')
 source = source.replace(
   end,
-  "right: state.accuracy.right\n      }\n      delay(400, () => room.send('practiceShot', shotFeedback))"
+  "right: state.accuracy.right\n      }\n      setTimeout(() => room.send('practiceShot', shotFeedback), 400)"
 )
 await writeFile(path, source)
 console.log('Isolated fixture: shot acknowledgements and impacts delayed by 400 ms; damage and ammo remain immediate.')

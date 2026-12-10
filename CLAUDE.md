@@ -58,7 +58,8 @@ Entry: `src/index.ts` registers the message schemas, then runs the server (`setu
 - **Objective and economy (server):** `bomb.ts` + `bomb-rules.ts`/`bomb-sites.ts`; shared `weapon-box-rules.ts` for gun/C4 body-pitch tosses and grounded touch volumes; `economy.ts` + `economy-rules.ts`/`buy-zones.ts`; `inventory.ts` + `inventory-rules.ts`; `defuse-kits.ts`/`defuse-kit-rules.ts` for separate ground-kit pickup, bot/human ownership and round cleanup.
 - **Client input and view:** `client.ts` (shooting, reload, damage feedback, systems registration), `bomb-client.ts` (weapon slot keys, C4 select/drop/plant/defuse), `buy-client.ts`, `locomotion.ts`, `cs-movement.ts` + `cs-movement-rules.ts`/`movement-ground.ts` (Bevy velocity controller, native ground rays, bounded stair lift and bullet flinch), `fps-camera.ts` (live/death/chase `VirtualCamera` with punch, recoil prediction), `weapon-view.ts` (first-person viewmodel, `CameraModeArea`, punch tilt), `world-weapons.ts` (hand-attached weapon models on other players and bots via `AvatarAttach`; Dual Elites use both hands), `spectator.ts` + `spectator-rules.ts`, `damage-feedback.ts`, `movement-feedback.ts`, `recoil-prediction.ts`, `aim.ts`.
 - **UI (React ECS):** `ui.tsx` root; `touch-controls.tsx`, `touch-menu-ui.tsx` and `touch-layout.ts` for mobile controls/menus; `hud.tsx`, `scoreboard-ui.tsx` + `scoreboard.ts`, `team-menu-ui.tsx` + `buy-ui.tsx` on the shared `menu-ui.tsx` frame + `menu-state.ts`, `bomb-ui.tsx`, `radar-ui.tsx` + `radar-rules.ts`, `pain-ui.tsx`, `bitmap-text.tsx`.
-- **Shared:** `delaySystem.ts` (frame-based `delay()`; there is no `setTimeout`).
+- **Shared:** delayed work uses the SDK's `timers.setTimeout` from `@dcl/sdk/ecs` (engine-driven, works on server and client).
+- **Team uniforms (client):** `team-uniforms.ts` + `team-uniform-rules.ts` dress each seated human's avatar (`AvatarShape` on their `PlayerIdentityData` entity) in base-catalog T/CT outfits, copying the profile body shape and colours because Bevy replaces the whole shape; spectators keep their own look.
 
 ## Key Bindings
 
@@ -214,9 +215,9 @@ Prefer `engine.getEntitiesWith(...)` over a parallel `Map` so components stay th
 
 Sync only game state components (`Practice`, `PlayerHealth`, `PlayerTeam`, `PlayerAddress`, `Dead`, bot `Transform`/`GltfContainer`/`Animator`/`BotBodyPose`/`Bot`, ...). Client-only presentation (crosshair, damage feedback, viewmodel, markers) is never synced.
 
-### No setTimeout/setInterval
+### Timers
 
-Browser timers are unavailable in SDK7. Use `delay(ms, callback)` from `src/delaySystem.ts`; `delaySystem` runs on both server and client.
+Use `timers.setTimeout` / `timers.setInterval` from `@dcl/sdk/ecs` (the SDK also installs them as global `setTimeout` polyfills). They advance with engine `dt` on both server and client.
 
 ### Rounds and Respawn
 
@@ -225,7 +226,6 @@ Death and respawn are round-based, not per-player timers. The server marks `Dead
 ### Client vs Server Systems
 
 ```typescript
-engine.addSystem(delaySystem) // always
 if (isServer()) {
   /* authoritative handlers and bot loop */
 } else {
@@ -275,7 +275,7 @@ Bot hit prediction and server traces read the same synchronized `BotBodyPose`.
 Use `validate/prepare-combat-recovery.mjs` and `validate/combat-recovery.mjs` for
 real mouse fire, source-model bot death and finite USP clip/reserve checks.
 
-- The pinned SDK's `Schemas.Optional` drops falsy scalars (`0`, `false`, empty
-  strings). When zero/false must differ from absent legacy data, put required
-  fields inside an optional map. Gunfire's `fire` snapshot uses this so an
-  unsilenced mode 0 cannot fall back to a later mode 1. Keep its SDK Room wire test.
+- `Schemas.Optional` keeps falsy scalars (`0`, `false`, `''`) since SDK 7.28; the
+  pinned 7.29 encodes any value that is not `undefined`/`null`. Gunfire's `fire`
+  snapshot still nests required fields in an optional map (written for older SDKs);
+  it is correct either way. Keep its SDK Room wire test.

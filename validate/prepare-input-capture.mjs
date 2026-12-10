@@ -20,7 +20,7 @@ await edit(
   '  PointerLock.create(request, { isPointerLocked: true })',
   `  if (firstReviewCapture) {
     firstReviewCapture = false
-    delay(800, () => PointerLock.create(request, { isPointerLocked: true }))
+    setTimeout(() => PointerLock.create(request, { isPointerLocked: true }), 800)
   } else PointerLock.create(request, { isPointerLocked: true })`
 )
 await edit('c4-review.ts', 'engine, TextShape, Transform', 'engine, TextShape, Transform, inputSystem, InputAction')
