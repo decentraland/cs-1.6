@@ -6,6 +6,7 @@ function fixture() {
   const handlers = new Map(),
     moves = [],
     resets = []
+  let spawned = 0
   const f = combatClient({
     readyToShoot: true,
     room: { onMessage: (type, callback) => handlers.set(type, callback), send() {} },
@@ -17,7 +18,11 @@ function fixture() {
         }
       },
       './fps-camera': {
-        resetFpsCamera: (...args) => resets.push(args),
+        resetFpsCamera: (...args) => {
+          resets.push(args)
+          spawned = args[0]
+        },
+        spawnedRound: () => spawned,
         getFpsAimDirection: () => ({ x: 0, y: 0, z: 1 }),
         setCameraTrigger() {},
         predictCameraKick() {},

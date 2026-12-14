@@ -21,7 +21,9 @@ const rules = new Set([
   './empty-fire',
   './knife-rules',
   './knife-feedback-rules',
-  './movement-feedback'
+  './movement-feedback',
+  './economy-rules',
+  './hit-regions'
 ])
 const source = readFileSync('src/client.ts', 'utf8')
 const output = buildSync({
@@ -159,7 +161,11 @@ export function combatClient(options = {}) {
         effects.push('weapon')
       },
       predictKnifeAttack() {},
-      predictGrenadeAnimation() {}
+      predictGrenadeAnimation() {},
+      predictReload: () => {
+        effects.push('reload')
+      },
+      isReloadPredicted: () => false
     },
     './bomb-client': {
       hasBombSelected: () => state.selectedBomb,
@@ -187,7 +193,8 @@ export function combatClient(options = {}) {
         effects.push('recoil')
         return options.plan?.(...args)
       },
-      getFpsAimDirection: () => options.aim ?? { x: 0, y: 0, z: 1 }
+      getFpsAimDirection: () => options.aim ?? { x: 0, y: 0, z: 1 },
+      spawnedRound: () => options.spawnedRound ?? match.round
     },
     './bullet-impacts': {
       predictBulletImpacts() {},
@@ -201,7 +208,11 @@ export function combatClient(options = {}) {
       playWorldSound: (name, position, volume, pitch) => sounds.push({ name, position, volume, pitch, at: state.now }),
       fireSound: () => 'ak47'
     },
-    './ballistics': { groundedAt: () => true }
+    './ballistics': { groundedAt: () => true },
+    './corpses': {
+      corpseSystem() {},
+      killPrediction: { hit: () => false, killed: () => false, confirm() {}, reject: () => [] }
+    }
   }
   const module = { exports: {} }
   runInNewContext(output, {

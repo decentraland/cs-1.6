@@ -7,6 +7,7 @@ import { setupUI } from './ui'
 import { initializeFalling } from './falling'
 import { setupServerAuthoritative, initializeServerEntities, setupServerMessageHandlers } from './server'
 import { setupClientMessageHandlers, addClientSystems } from './client'
+import { holdPoseSystem } from './hold-pose'
 
 // Optional scalar 0 is omitted by the pinned SDK; preserve it inside the map.
 const GunfireSchema = Schemas.Map({ gun: Schemas.String, mode: Schemas.Int, origin: Schemas.Vector3 })
@@ -173,7 +174,8 @@ const Messages = {
     position: Schemas.Vector3,
     hitGroup: Schemas.String,
     armor: Schemas.Boolean,
-    wasKill: Schemas.Boolean
+    wasKill: Schemas.Boolean,
+    attacker: Schemas.Optional(Schemas.String)
   }),
 
   // Server confirms damage was applied
@@ -209,6 +211,7 @@ export function main() {
   } else {
     setupClientMessageHandlers()
     addClientSystems()
+    engine.addSystem(holdPoseSystem)
     setupUI()
   }
 }

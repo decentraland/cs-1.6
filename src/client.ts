@@ -9,7 +9,8 @@ import { canFight, canHandleWeapons } from './round-rules'
 import { botBodyHitRegions } from './bot-model'
 import { initializeNightVisionView } from './nightvision-client'
 import { initializeCsMovement } from './cs-movement'
-import { initializeCombatEffects, receivedHit } from './combat-effects'
+import { initializeCombatEffects, predictImpact, receivedHit } from './combat-effects'
+import { armorCovers } from './hit-regions'
 import { initializePlayerSounds } from './player-sounds'
 import { hitboxYaw } from './hit-regions'
 import { initializeC4Effects } from './c4-effects'
@@ -48,11 +49,21 @@ import {
   PlayerAddress,
   Dead,
   Bot,
-  ServerClock
+  ServerClock,
+  PlayerEquipment
 } from './components'
+import { armorDamage } from './economy-rules'
+import { corpseSystem, killPrediction } from './corpses'
 import { room } from './index'
 import { getPractice, canPlayRound } from './practice'
-import { attachWeaponModel, updateWeaponView, predictKnifeAttack, predictWeaponShot } from './weapon-view'
+import {
+  attachWeaponModel,
+  updateWeaponView,
+  predictKnifeAttack,
+  predictWeaponShot,
+  predictReload,
+  isReloadPredicted
+} from './weapon-view'
 import { bombInputSystem, hasBombSelected, isLocalBombBusy, getLocalDefuseState } from './bomb-client'
 import { locomotionSystem, isWalking } from './locomotion'
 import { GunProfile, gunProfile, modeStats, profileByName } from './weapon-profiles'
@@ -97,7 +108,7 @@ import { traceKnife, KnifeAttack, knifeDelays } from './knife-rules'
 import { knifeFeedback, isKnifeSound } from './knife-feedback-rules'
 import { fireSound, playLocalSound, playWorldSound, playShellReloadSound } from './weapon-sounds'
 import { emptyFireInterval, emptyFireSound } from './empty-fire'
-import { PLAYER_HIT_REGIONS, ShotPlan, ShotTarget, groundedAt, traceGunShot } from './ballistics'
+import { HitGroup, PLAYER_HIT_REGIONS, ShotPlan, ShotTarget, groundedAt, traceGunShot } from './ballistics'
 import { teamMenuInputSystem } from './team-menu-ui'
 import { isTeamMenuOpen, spectatorMenu } from './menu-state'
 
@@ -432,8 +443,11 @@ export function globalShootingSystem() {
       blockedUntil: Math.max(lastShotRequestTime + (lastShotInterval ?? equipped.fireRate), localBurst?.readyAt ?? 0),
       round: match.round
     })
-  )
+  ) {
     room.send('playerReload', { round: match.round, revision: equipped.revision })
+    const gun = profileByName(equipped.name)
+    if (gun.kind === 'gun' && !gun.shellReload) predictReload(equipped.revision)
+  }
   const burstMode = profile.alternate === 'burst' && equipped.mode === 1
   const automatic = modeStats(profile, equipped.mode).automatic
   if (!burstMode || (localBurst && currentTime > localBurst.readyAt + 0.5)) localBurst = undefined
@@ -560,7 +574,12 @@ function canShoot(player: Entity, continuation = false, allowEmpty = false): boo
   const currentTime = Date.now() / 1000
 
   // Check if reloading
-  if ((weapon.isReloading && !canInterruptReload(weapon, currentTime)) || currentTime < weapon.readyAt) return false
+  if (
+    (weapon.isReloading && !canInterruptReload(weapon, currentTime)) ||
+    isReloadPredicted() ||
+    currentTime < weapon.readyAt
+  )
+    return false
 
   // Check if no ammo
   if (weapon.ammoClip <= 0) {
@@ -606,10 +625,19 @@ function staleSyncSystem() {
   }
   const ticking = !!match && !match.matchOver && !['ready', 'waiting'].includes(match.phase)
   syncStale = ticking && now - matchChangedAt > STALE_SECONDS
-  if (!(syncStale || resumed) || !isStateSyncronized() || now - lastResyncAt < 5) return
-  lastResyncAt = now
   const player = getLocalPlayerEntity()
-  const missedSpawn = !!match && player !== null && !Dead.has(player) && spawnedRound() !== match.round
+  const address = myProfile.userId?.toLowerCase()
+  const seated = !!match?.roster.some((seat) => seat.address === address && seat.connected && seat.team > 0)
+  const missedSpawn =
+    !!match &&
+    seated &&
+    ['freeze', 'live'].includes(match.phase) &&
+    player !== null &&
+    !Dead.has(player) &&
+    spawnedRound() !== match.round
+  // A page reload re-seats a living player without a new spawn, leaving the camera and aim unset.
+  if (!(syncStale || resumed || missedSpawn) || !isStateSyncronized() || now - lastResyncAt < 5) return
+  lastResyncAt = now
   room.send('resync', { missedSpawn })
 }
 
@@ -644,7 +672,7 @@ function localShotTargets(): ShotTarget<string>[] {
     const address = identity.address.toLowerCase()
     if (address === me) continue
     const player = playerEntities.get(address)
-    if (player !== undefined && Dead.has(player)) continue
+    if ((player !== undefined && Dead.has(player)) || killPrediction.killed(address)) continue
     targets.push({
       id: address,
       center: transform.position,
@@ -672,13 +700,35 @@ function predictShotImpact(
     targets
   })
   predictBulletImpacts(shotId, trace.impacts)
+  predictKills(shotId, weapon.gun, trace.impacts)
   const hit = trace.impacts.find((impact) => impact.hit && impact.damage > 0)?.hit
   const target = hit && targets.find((target) => target.id === hit.target)
   return target ? { target: target.id, center: target.center } : undefined
 }
 
+// Drop a player the moment our own trace kills them; the server confirms or the corpse stands back up.
+function predictKills(
+  shotId: number,
+  gun: GunProfile,
+  impacts: readonly { position: Vector3; hit?: { target: string; group: HitGroup }; damage: number }[]
+) {
+  const now = Date.now() / 1000
+  for (const impact of impacts) {
+    if (!impact.hit || impact.damage <= 0) continue
+    const player = playerEntities.get(impact.hit.target)
+    if (player === undefined || Dead.has(player)) continue
+    const health = PlayerHealth.getOrNull(player)
+    if (!health || health.current <= 0) continue
+    const helmet = !!PlayerEquipment.getOrNull(player)?.helmet
+    const { damage } = armorDamage(impact.damage, health.armor, helmet, impact.hit.group, false, gun.armorRatio)
+    const killed = killPrediction.hit(shotId, impact.hit.target, Math.floor(damage), health.current, now)
+    predictImpact(impact.hit.target, impact.position, armorCovers(impact.hit.group, health.armor, helmet), killed)
+  }
+}
+
 // Client message handlers
 export function setupClientMessageHandlers() {
+  engine.addSystem(() => corpseSystem(playerEntities))
   engine.addSystem(() => updateBulletImpacts(getPractice()?.round ?? 0))
   room.onMessage('latencyProbe', (data) => {
     // Room authenticates server messages before invoking client callbacks without context.
@@ -747,6 +797,7 @@ export function setupClientMessageHandlers() {
     if (data.round !== getPractice()?.round) return
     const mine = data.owner === myProfile.userId?.toLowerCase()
     if (mine) {
+      killPrediction.confirm(data.shotId, Date.now() / 1000)
       if (data.impacts) confirmBulletImpacts(data.shotId, data.impacts)
       receiveCameraKick(data)
       if (data.fire?.gun === 'elite') eliteHands.confirm(data.shotId, data.fire.mode)
@@ -789,6 +840,7 @@ export function setupClientMessageHandlers() {
   })
   room.onMessage('shotRejected', (data) => {
     if (data.owner === myProfile.userId?.toLowerCase()) {
+      killPrediction.reject(data.shotId)
       rejectCameraKick(data)
       if (data.round === getPractice()?.round) {
         rejectBulletImpacts(data.shotId)

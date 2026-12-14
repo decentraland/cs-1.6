@@ -11,7 +11,8 @@ import {
   Dead,
   Bot,
   PlayerMoney,
-  PlayerEquipment
+  PlayerEquipment,
+  PlayerPing
 } from './components'
 import { getLocalPlayerEntity, isSyncStale } from './client'
 import { getPractice } from './practice'
@@ -41,6 +42,7 @@ import { GrenadeFade } from './grenade-ui'
 import { damagePulse } from './combat-effects'
 import { KillFeedState } from './kill-feed'
 import { KillFeed } from './kill-feed-ui'
+import { BitmapText } from './bitmap-text'
 import { ArmsRaceHud, armsRaceResultTitle, isArmsRaceMatch } from './arms-race-ui'
 import { armsRaceLevel } from './arms-race-rules'
 
@@ -160,6 +162,7 @@ function GameUI() {
       />
       <Radar width={width} />
       <ArmsRaceHud />
+      {player !== null && PlayerPing.has(player) && <PingHud ms={PlayerPing.get(player).ms} />}
       <BombHud width={width} />
       {active && !isSpectating() && !isTouchPlatform() && (
         <Label
@@ -338,6 +341,42 @@ function GameUI() {
         />
       )}
       {menuOpen && <TeamMenu width={width} height={height} notice={activeNotice} />}
+    </UiEntity>
+  )
+}
+
+const PING_GOOD = Color4.create(0.45, 1, 0.25, 1)
+const PING_FAIR = Color4.create(1, 176 / 255, 0, 1)
+const PING_BAD = Color4.create(1, 0.25, 0.15, 1)
+const PING_OFF = Color4.create(1, 1, 1, 0.15)
+
+// Net-graph style corner readout. Thresholds sit around today's ~300 ms transport floor.
+function PingHud(props: { ms: number }) {
+  const color = props.ms <= 350 ? PING_GOOD : props.ms <= 500 ? PING_FAIR : PING_BAD
+  const bars = props.ms <= 250 ? 4 : props.ms <= 350 ? 3 : props.ms <= 500 ? 2 : 1
+  return (
+    <UiEntity
+      uiTransform={{
+        positionType: 'absolute',
+        position: { right: 10, top: 6 },
+        width: 96,
+        height: 22,
+        pointerFilter: 'none'
+      }}
+    >
+      {[0, 1, 2, 3].map((index) => (
+        <UiEntity
+          key={`bar${index}`}
+          uiTransform={{
+            positionType: 'absolute',
+            position: { left: index * 6, top: 16 - (5 + index * 3) },
+            width: 4,
+            height: 5 + index * 3
+          }}
+          uiBackground={{ color: index < bars ? color : PING_OFF }}
+        />
+      ))}
+      <BitmapText value={`${props.ms}ms`} left={30} top={-2} width={66} height={22} size={14} color={color} />
     </UiEntity>
   )
 }

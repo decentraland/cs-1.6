@@ -43,6 +43,7 @@ const briefing = [
   'weapon stashes in the mission.'
 ]
 let joinKeyDown = false
+let autoJoined = false
 
 function teamCount(team: number) {
   return (
@@ -88,7 +89,7 @@ const modeChoices: readonly { mode: MatchMode; minutes: number; label: string }[
 const armsRaceBriefing = [
   'Arms Race - Free For All',
   '',
-  'Everyone is your enemy, bots included.',
+  'Everyone is your enemy.',
   'You start with a pistol and respawn',
   'two seconds after dying.',
   'Each kill moves you up to the next',
@@ -102,6 +103,7 @@ const armsRaceBriefing = [
 
 // Keys 1/2 mirror Teammenu.res; the explorer has no 5/6 keys so auto assign and spectate stay click-only.
 export function teamMenuInputSystem() {
+  autoJoinArmsRace()
   if (isTouchPlatform()) return
   const one = inputSystem.isPressed(InputAction.IA_ACTION_3)
   const two = inputSystem.isPressed(InputAction.IA_ACTION_4)
@@ -431,4 +433,13 @@ function ArmsRaceMenu(props: {
       />
     </MenuFrame>
   )
+}
+
+// Arms Race has no sides to pick: a fresh arrival joins once; SPECTATE or LEAVE GAME are still respected.
+function autoJoinArmsRace() {
+  const match = getPractice()
+  if (autoJoined || !match || parseMatchMode(match.mode) !== 'armsrace' || !isLocalPlayerReady()) return
+  autoJoined = true
+  const address = myProfile.userId?.toLowerCase()
+  if (!match.roster.some((seat) => seat.address === address && seat.connected)) autoAssignTeam()
 }

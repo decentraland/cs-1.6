@@ -480,8 +480,14 @@ client-observed target position is accepted within 35 cm of history in a narrow
 window around that time; otherwise the server uses its own historical pose.
 Damage is resolved in the shot handler with no extra validation wait. Deaths,
 respawns, round/team changes, disconnects and large teleports invalidate history.
-This preserves immediate local impact prediction; kills still require server
-confirmation and the weapon's damage/armor rules. Native avatar smoothing and
+This preserves immediate local impact prediction. The shooter also predicts
+blood at the traced hit point and, from synced health and armor minus its own
+unconfirmed damage, the kill itself: the victim drops at once as a knocked-out
+copy of their avatar (`corpses.ts`, `kill-prediction-rules.ts`) while the real
+avatar is hidden. A rejected shot, or no server death 0.4 s after confirmation
+(1.5 s without an answer), stands them back up. Other players see blood and the
+death when the server's result reaches them. The ping (green to 350 ms, amber to
+500 ms) is drawn at the top right. Native avatar smoothing and
 the tolerance values still need a two-client playtest.
 Remote gunfire carries the authoritative gun, silencer mode and firing position,
 so changing weapons or delayed avatar replication cannot change or mute an earlier
@@ -681,18 +687,28 @@ Known limit: a client suspended through a mid-match respawn does not get the
 
 ## Players keep their own avatars
 
-Players play as their own Decentraland avatars. The hold pose below is currently
-turned off (not registered in `src/index.ts`): in the Bevy web preview the looping
-emote took over movement (W walked backwards, controls stopped responding).
-While alive with a gun in hand,
+Players play as their own Decentraland avatars. While alive with a gun in hand,
 `hold-pose.ts` loops an upper-body scene emote on the local avatar
 (`triggerSceneEmote` with `AvatarMask.AM_UPPER_BODY`), so the arms hold the gun
-while the legs keep running and jumping: `hold_pistol_emote.glb` for pistols,
-`hold_rifle_emote.glb` for every other gun (rules in `hold-pose-rules.ts`). The
-knife, C4, death and a stopped round end it with `stopEmote`. The clips are the
-stock Decentraland Avatar Animations "Grab Idle - Right Hand" and "Grab Idle"; a
-gun-specific pose would need a custom clip authored in Blender on the official
-rig. Other clients may not play scene emotes from Bevy web players.
+while the legs keep running and jumping: `hold_pistol_emote.glb`,
+`hold_rifle_emote.glb` (left hand on the handguard) and `hold_dual_emote.glb` for
+the Elites (rules in `hold-pose-rules.ts`). The knife, C4, death and a stopped
+round end it with `stopEmote`. The clips are generated in Blender from the stock
+"Grab Idle - Right Hand" clip by
+`asset-sources/avatar-poses/make_hold_emotes.py`, which solves the arms with IK
+onto a level gun and also writes the matching hand mounts to `src/hold-mounts.ts`
+for `world-weapons.ts`:
+
+```sh
+/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P asset-sources/avatar-poses/make_hold_emotes.py
+npx prettier --write src/hold-mounts.ts
+```
+
+Bevy drops received emote ids longer than 256 bytes. Local preview scene-emote
+ids embed hashes of the absolute project path, so a long checkout path hides the
+hold pose from other players; serve the preview from a short path, e.g.
+`ln -s "$PWD" ~/cs16` and `npm run start:server -- --port 8004 --dir ~/cs16`.
+Deployed scenes use content hashes and are not affected.
 
 ## Classic team menu
 
@@ -1257,7 +1273,6 @@ That section supersedes the earlier four-weapon prototype and one-AK review note
 map/HUD checks and SDK build/typecheck. Historical browser captures above describe
 older builds; new arsenal captures are recorded separately.
 
-
 Nightvision is available to both teams in Equipment. After buying, click the goggles
 icon to toggle the green view and local light. Survivors keep it but start the next
 round with it off; respawning players lose it. Mobile keeps its native look control.
@@ -1276,7 +1291,6 @@ dropped guns during the five-second round result. Bots remain active too. Late
 kills affect personal stats and equipment, while the awarded round score stays
 fixed. Combat stops for the next freeze period or match end.
 [Rules and verification](docs/CS16-ROUND-CONTINUATION.md).
-
 
 An open BUY or team menu now keeps the desktop cursor released after a spawn or
 resync, including the camera-entity request required by Unity. Closing BUY still

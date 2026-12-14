@@ -117,3 +117,8 @@ export class CsMovement {
     return requested
   }
 }
+
+// Bevy applies the orientation about its own Y axis, whose Z points the other way from scene space.
+export function avatarOrientation(yaw: number) {
+  return ((((-yaw * 180) / Math.PI) % 360) + 360) % 360
+}

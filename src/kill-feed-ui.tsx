@@ -18,12 +18,14 @@ export function Icon({
   icon,
   left,
   rowHeight,
-  color = iconColor
+  color = iconColor,
+  scale = 1
 }: {
   icon: DeathIcon
   left: number
   rowHeight: number
   color?: Color4
+  scale?: number
 }) {
   const [x, y, width, height] = icon.rect
   const u = x / 256,
@@ -34,9 +36,9 @@ export function Icon({
     <UiEntity
       uiTransform={{
         positionType: 'absolute',
-        position: { left, top: Math.floor((rowHeight - height) / 2) },
-        width,
-        height,
+        position: { left, top: Math.floor((rowHeight - height * scale) / 2) },
+        width: width * scale,
+        height: height * scale,
         pointerFilter: 'none'
       }}
       uiBackground={{

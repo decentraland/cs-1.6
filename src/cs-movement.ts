@@ -13,7 +13,7 @@ import {
 } from '@dcl/sdk/ecs'
 import { myProfile } from '@dcl/sdk/network'
 import { AvatarMovement, AvatarMovementInfo } from './bevy-movement'
-import { CsMovement } from './cs-movement-rules'
+import { avatarOrientation, CsMovement } from './cs-movement-rules'
 import { supportHeight, nextStepHeight, keepStepLift, GroundPlane } from './movement-ground'
 import { getFpsAimDirection } from './fps-camera'
 import { hasAimControl, isTouchPlatform } from './platform'
@@ -177,7 +177,7 @@ export function updateCsMovement(speed: number, frozen: boolean, maxSpeed = spee
   }
   AvatarMovement.createOrReplace(engine.PlayerEntity, {
     velocity: requested,
-    orientation: (yaw * 180) / Math.PI,
+    orientation: avatarOrientation(yaw),
     groundDirection: { x: 0, y: -1, z: 0 }
   })
   return true

@@ -64,7 +64,7 @@ export function locomotionSystem() {
         disableJump: frozen,
         disableDoubleJump: true,
         disableGliding: true,
-        disableEmote: true
+        disableEmote: false
       }
     }
   })

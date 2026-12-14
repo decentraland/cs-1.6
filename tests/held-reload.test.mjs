@@ -82,6 +82,11 @@ test('actual desktop and touch client input reloads when cooldown ends without a
     assert.equal(requests(game).length, 0)
     game.step(10.096)
     assert.deepEqual(requests(game), [{ type: 'playerReload', data: { round: 1, revision: 1 } }])
+    assert.deepEqual(
+      game.effects.filter((effect) => effect === 'reload'),
+      ['reload'],
+      'the magazine reload starts on screen with the request'
+    )
     game.step(10.1)
     assert.equal(requests(game).length, 1)
     game.hold(InputAction.IA_SECONDARY, false)

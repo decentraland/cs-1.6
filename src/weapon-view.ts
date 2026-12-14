@@ -41,6 +41,17 @@ let lastKnife = 0
 let sounds: { at: number; sound: string }[] = []
 let interruptedReload = -1
 let predictedGrenadeMode = -1
+const RELOAD_ANSWER_SECONDS = 1.5
+let predictedReload: { revision: number; at: number; confirmed: boolean } | undefined
+
+// Starts the magazine reload on screen at once; the server's reload state takes over when it arrives.
+export function predictReload(weaponRevision: number) {
+  predictedReload ??= { revision: weaponRevision, at: Date.now() / 1000, confirmed: false }
+}
+
+export function isReloadPredicted() {
+  return predictedReload !== undefined && !predictedReload.confirmed
+}
 
 export function attachWeaponModel() {
   if (initialized) return
@@ -189,7 +200,16 @@ export function updateWeaponView(player: Entity) {
     if (profile.kind === 'gun' && profile.alternate === 'silencer')
       play(mode ? 'add_silencer' : 'detach_silencer', Math.max(0.01, weapon.readyAt - now))
   }
-  const reloadActive = weapon.isReloading && weapon.reloadStartTime !== interruptedReload
+  if (predictedReload) {
+    if (
+      predictedReload.revision !== weapon.revision ||
+      (!predictedReload.confirmed && now - predictedReload.at > RELOAD_ANSWER_SECONDS)
+    )
+      predictedReload = undefined
+    else if (weapon.isReloading) predictedReload.confirmed = true
+    else if (predictedReload.confirmed) predictedReload = undefined
+  }
+  const reloadActive = isReloadPredicted() || (weapon.isReloading && weapon.reloadStartTime !== interruptedReload)
   if (reloadActive !== reloading || (reloading && weapon.reloadStep !== reloadStep)) {
     reloading = reloadActive
     reloadStep = weapon.reloadStep

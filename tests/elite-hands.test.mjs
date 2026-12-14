@@ -195,7 +195,11 @@ test('desktop and touch prediction choose hands around pending acknowledgements 
           }
         },
         './ballistics': load('ballistics'),
-        './weapon-view': { predictWeaponShot: (...args) => animations.push(args), attachWeaponModel() {} }
+        './weapon-view': {
+          predictWeaponShot: (...args) => animations.push(args),
+          attachWeaponModel() {},
+          isReloadPredicted: () => false
+        }
       }
     })
     f.state.mobile = mobile
@@ -314,7 +318,11 @@ test('production desktop/touch clients and server keep matching Elite origins th
       },
       modules: {
         './ballistics': load('ballistics'),
-        './weapon-view': { attachWeaponModel() {}, predictWeaponShot: (...args) => animations.push(args) },
+        './weapon-view': {
+          attachWeaponModel() {},
+          predictWeaponShot: (...args) => animations.push(args),
+          isReloadPredicted: () => false
+        },
         './fps-camera': {
           setCameraTrigger() {},
           pendingCameraShots: () => 0,

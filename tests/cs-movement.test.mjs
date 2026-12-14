@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { CsMovement, largeFlinch, CS_GRAVITY, CS_JUMP_SPEED } from '../src/cs-movement-rules.ts'
+import { avatarOrientation, CsMovement, largeFlinch, CS_GRAVITY, CS_JUMP_SPEED } from '../src/cs-movement-rules.ts'
 const input = (overrides = {}) => ({
   forward: 1,
   side: 0,
@@ -117,4 +117,24 @@ test('walking input does not lower the weapon-dependent bunny speed cap', () => 
   movement.reset({ x: 0, y: 0, z: 7 })
   movement.step(input({ jump: true, speed: 3.25, maxSpeed: 6.25 }), 0.01)
   near(movement.velocity.z, 7)
+})
+
+test('the avatar faces the aim on both axes under Bevy orientation', () => {
+  // Bevy: Quat::from_rotation_y(orientation) on an avatar whose scene forward is +Z, with Bevy Z = -scene Z.
+  const facing = (degrees) => {
+    const radians = (degrees * Math.PI) / 180
+    return { x: -Math.sin(radians), z: Math.cos(radians) }
+  }
+  for (const aim of [
+    { x: 0, z: 1 },
+    { x: 1, z: 0 },
+    { x: 0, z: -1 },
+    { x: -1, z: 0 },
+    { x: 0.6, z: -0.8 }
+  ]) {
+    const orientation = avatarOrientation(Math.atan2(aim.x, aim.z))
+    assert.ok(orientation >= 0 && orientation < 360, String(orientation))
+    const face = facing(orientation)
+    assert.ok(Math.abs(face.x - aim.x) < 1e-9 && Math.abs(face.z - aim.z) < 1e-9, JSON.stringify({ aim, face }))
+  }
 })

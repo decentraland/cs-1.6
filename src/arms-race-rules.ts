@@ -40,8 +40,9 @@ export interface ArmsRaceEntry {
   kills: number
 }
 
+// Unsynced or unknown modes read as the default, so the classic team menu never flashes first.
 export function parseMatchMode(value: string | undefined): MatchMode {
-  return value === 'armsrace' ? 'armsrace' : 'classic'
+  return value === 'classic' || value === 'armsrace' ? value : DEFAULT_MATCH_MODE
 }
 
 export function parseArmsRaceMinutes(value: number | undefined): number {

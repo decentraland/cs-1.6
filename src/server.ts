@@ -385,7 +385,8 @@ export function applyPlayerDamage(
       position: avatarPosition(targetAddress) ?? origin,
       hitGroup,
       armor: armorProtected,
-      wasKill
+      wasKill,
+      attacker: attacker.address
     })
   room.send('playerVoice', {
     address: targetAddress,

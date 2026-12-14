@@ -64,7 +64,9 @@ test('on time-out the highest level leads, kills break ties, exact ties draw', (
 
 test('unknown synced values fall back to classic and ten minutes', () => {
   assert.equal(parseMatchMode('armsrace'), 'armsrace')
-  assert.equal(parseMatchMode('gungame'), 'classic')
+  assert.equal(parseMatchMode('classic'), 'classic')
+  assert.equal(parseMatchMode('gungame'), 'armsrace')
+  assert.equal(parseMatchMode(undefined), 'armsrace')
   assert.equal(parseArmsRaceMinutes(15), 15)
   assert.equal(parseArmsRaceMinutes(7), 10)
 })

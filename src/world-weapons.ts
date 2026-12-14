@@ -19,6 +19,7 @@ import { profileByName, weaponProfile, WeaponId } from './weapon-profiles'
 import { getBomb } from './bomb'
 import { botAddress } from './team-rules'
 import { WEAPON_MODELS } from './weapon-models'
+import { holdMount } from './hold-pose-rules'
 
 type Held = WeaponId | 'c4' | 'none'
 type Model = Exclude<Held, 'none'>
@@ -103,10 +104,19 @@ function gunModel(weapon: HeldWeapon, id: Model) {
   }
   weapon.models[id] = parts.map(({ root, src }) => {
     const entity = engine.addEntity()
+    const mount =
+      weapon.bot === undefined && id !== 'c4'
+        ? holdMount(weaponProfile(id), root === weapon.leftRoot ? 'L' : 'R')
+        : undefined
     Transform.create(entity, {
       parent: root,
+      position: mount ? Vector3.create(mount.position[0], mount.position[1], mount.position[2]) : Vector3.Zero(),
       // GLTF bones retain Blender's local basis; p_weapon exports also include their own root rotation.
-      rotation: weapon.bot === undefined ? Quaternion.Identity() : Quaternion.create(-0.5, 0.5, -0.5, 0.5)
+      rotation: mount
+        ? Quaternion.create(mount.rotation[0], mount.rotation[1], mount.rotation[2], mount.rotation[3])
+        : weapon.bot === undefined
+          ? Quaternion.Identity()
+          : Quaternion.create(-0.5, 0.5, -0.5, 0.5)
     })
     GltfContainer.create(entity, { src, visibleMeshesCollisionMask: 0, invisibleMeshesCollisionMask: 0 })
     VisibilityComponent.create(entity, { visible: false })
